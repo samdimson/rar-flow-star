@@ -220,6 +220,7 @@ export const Route = createFileRoute("/_authenticated/leads/$leadId")({
 });
 
 function LeadDetail() {
+  const fileUrl = useFileUrl();
   const { leadId } = Route.useParams();
   const { canEdit, canViewFinance, canManage, user } = useAuth();
 
@@ -258,7 +259,6 @@ function LeadDetail() {
   const [activeTab, setActiveTab] = useState("overview");
   const sendEmail = useServerFn(sendAppointmentEmail);
   const queryClient = useQueryClient();
-  const fileUrl = useFileUrl();
 
   const syncAdjusterMeeting = async (row?: Record<string, unknown> | null) => {
     const startsAt = row?.["adjuster_meeting_at"] as string | null | undefined;

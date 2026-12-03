@@ -71,13 +71,18 @@ export async function sendMail(input: MailInput): Promise<MailResult> {
       result = { ok: false, error: error instanceof Error ? error.message : "Unknown send error" };
     }
   }
+  // One row per send attempt; cc recipients are listed in the same row.
   await log(
-    (recipients.length ? recipients : ["(none)"]).map((recipient) => ({
-      recipient,
-      status: result.ok ? "sent" : "failed",
-      provider_id: result.providerId ?? null,
-      error: result.error ?? null,
-    })),
+    [
+      {
+        recipient: recipients.length
+          ? input.to.join(", ") + (input.cc?.length ? ` (cc: ${input.cc.join(", ")})` : "")
+          : "(none)",
+        status: result.ok ? "sent" : "failed",
+        provider_id: result.providerId ?? null,
+        error: result.error ?? null,
+      },
+    ],
     input,
   );
   return result;

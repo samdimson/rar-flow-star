@@ -71,7 +71,11 @@ type LeadPayment = { amount: number; received_at: string | null; method: string 
 
 type OverlayState =
   | { kind: "generating" }
-  | { kind: "success"; invoiceNumber: string; customerEmail: string | null }
+  | {
+      kind: "success";
+      invoiceNumber: string;
+      email: { status: "idle" | "confirm" | "sending" | "sent" | "not_sent"; to: string; onFile: string; reason: string; note?: string };
+    }
   | { kind: "error"; message: string }
   | null;
 
@@ -402,40 +406,45 @@ export function RcvInvoiceDialog({
       return;
     }
 
-    if (isEdit) {
-      await queryClient.invalidateQueries();
-      setOverlay({ kind: "success", invoiceNumber: generated.invoiceNumber, customerEmail: null });
-      return;
-    }
+    // Generation never emails: sending is a separate, explicit "Email invoice" action.
+    await queryClient.invalidateQueries();
+    setOverlay({
+      kind: "success",
+      invoiceNumber: generated.invoiceNumber,
+      email: { status: "idle", to: form.billToEmail.trim(), onFile: form.billToEmail.trim(), reason: "" },
+    });
+  };
 
-    let emailError: unknown = null;
-    let emailReason: string | null = null;
+  const emailInvoice = async () => {
+    if (overlay?.kind !== "success") return;
+    const { invoiceNumber, email } = overlay;
+    setOverlay({ ...overlay, email: { ...email, status: "sending" } });
+    let note: string | null = null;
     try {
       const res = (await sendEmail({
         data: {
           leadId: targetLeadId,
-          invoiceNumber: generated.invoiceNumber,
-          customerEmail: form.billToEmail,
+          invoiceNumber,
+          customerEmail: email.to,
           propertyAddress: propertyAddress || form.billToAddress,
+          overrideReason:
+            email.to.toLowerCase() !== email.onFile.toLowerCase() && email.reason.trim() ? email.reason.trim() : null,
         },
-      })) as { sent: boolean; reason?: string };
-      if (!res?.sent) emailReason = res?.reason ?? "email_send_failed";
+      })) as { sent: boolean; reason?: string; error?: string | null };
+      if (!res?.sent)
+        note =
+          res?.reason === "email_not_configured" || /not connected|not configured/i.test(res?.error ?? "")
+            ? "Email not delivered: the email provider is not connected yet. The attempt is in the email log."
+            : "Email not delivered, sending domain unverified. The attempt is in the email log.";
     } catch (error) {
-      emailError = error;
+      note = error instanceof Error ? `Email not sent: ${error.message}` : "Email not sent.";
     }
     await queryClient.invalidateQueries();
-
-    if (emailError || emailReason) {
-      setOverlay({
-        kind: "error",
-        message:
-          emailReason === "email_not_configured"
-            ? "Invoice PDF was created, but no email provider is connected yet, so it was not sent. Download the PDF from Documents and send manually."
-            : "Invoice PDF was created but email delivery failed (see the email log). Download the PDF from Documents and send manually.",
-      });
-      return;
-    }
-    setOverlay({ kind: "success", invoiceNumber: generated.invoiceNumber, customerEmail: form.billToEmail });
+    setOverlay({
+      kind: "success",
+      invoiceNumber,
+      email: note ? { ...email, status: "not_sent", note } : { ...email, status: "sent" },
+    });
   };
 
   const money = (n: number) => currencyExact(n);
@@ -450,6 +459,95 @@ export function RcvInvoiceDialog({
         )}
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+        {overlay ? (
+          <div className="flex min-h-[320px] items-center justify-center p-4">
+            {overlay.kind === "generating" ? (
+              <div className="flex flex-col items-center gap-3 rounded-xl bg-card p-10 text-center ">
+                <Loader2 className="size-10 animate-spin text-orange-500" aria-hidden="true" />
+                <p className="text-lg font-semibold">Generating invoice...</p>
+              </div>
+            ) : overlay.kind === "success" ? (
+              <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-xl bg-card p-8 text-center ">
+                <CheckCircle2 className="size-12 text-green-500" aria-hidden="true" />
+                <p className="text-lg font-semibold">{isEdit ? "Invoice Updated" : "Invoice Generated Successfully"}</p>
+                <p className="text-sm text-muted-foreground">Invoice {overlay.invoiceNumber} has been created.</p>
+                {!isEdit && overlay.email.status === "idle" ? (
+                  <Button
+                    variant="outline"
+                    disabled={!overlay.email.to}
+                    onClick={() => setOverlay({ ...overlay, email: { ...overlay.email, status: "confirm" } })}
+                  >
+                    Email invoice
+                  </Button>
+                ) : null}
+                {overlay.email.status === "confirm" ? (
+                  <div className="flex w-full flex-col gap-2 rounded-md border p-3 text-sm">
+                    <Label htmlFor="rcv-email-to">Send invoice {overlay.invoiceNumber} to</Label>
+                    <Input
+                      id="rcv-email-to"
+                      type="email"
+                      value={overlay.email.to}
+                      onChange={(e) => setOverlay({ ...overlay, email: { ...overlay.email, to: e.target.value } })}
+                    />
+                    {overlay.email.to.trim().toLowerCase() !== overlay.email.onFile.toLowerCase() ? (
+                      <>
+                        <Label htmlFor="rcv-email-reason">Reason for sending to a different address (managers only)</Label>
+                        <Input
+                          id="rcv-email-reason"
+                          value={overlay.email.reason}
+                          onChange={(e) => setOverlay({ ...overlay, email: { ...overlay.email, reason: e.target.value } })}
+                        />
+                      </>
+                    ) : null}
+                    <div className="flex justify-center gap-2">
+                      <Button size="sm" onClick={() => void emailInvoice()}>
+                        Send email
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setOverlay({ ...overlay, email: { ...overlay.email, status: "idle" } })}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+                {overlay.email.status === "sending" ? <p className="text-sm">Sending email…</p> : null}
+                {overlay.email.status === "sent" ? (
+                  <p className="text-sm text-green-600">Emailed to {overlay.email.to}.</p>
+                ) : null}
+                {overlay.email.status === "not_sent" ? (
+                  <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
+                    {overlay.email.note}
+                  </p>
+                ) : null}
+                <Button
+                  className="mt-2"
+                  onClick={() => {
+                    setOverlay(null);
+                    setOpen(false);
+                  }}
+                >
+                  Close
+                </Button>
+              </div>
+            ) : (
+              <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-xl bg-card p-8 text-center ">
+                <XCircle className="size-12 text-red-500" aria-hidden="true" />
+                <p className="text-lg font-semibold">Invoice Generation Failed</p>
+                <p className="text-sm text-muted-foreground">{overlay.message}</p>
+                <div className="mt-2 flex gap-2">
+                  <Button onClick={() => setOverlay(null)}>Try Again</Button>
+                  <Button variant="outline" onClick={() => setOverlay(null)}>
+                    Close
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
+        <div className={overlay ? "hidden" : "contents"}>
         <DialogHeader>
           <DialogTitle>
             {loaded?.lead ? (
@@ -619,48 +717,9 @@ export function RcvInvoiceDialog({
             {isEdit ? "Save & Regenerate PDF" : "Generate PDF"}
           </Button>
         </DialogFooter>
+        </div>
       </DialogContent>
 
-      {overlay ? (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
-          {overlay.kind === "generating" ? (
-            <div className="flex flex-col items-center gap-3 rounded-xl bg-card p-10 text-center shadow-xl">
-              <Loader2 className="size-10 animate-spin text-orange-500" aria-hidden="true" />
-              <p className="text-lg font-semibold">Generating invoice...</p>
-            </div>
-          ) : overlay.kind === "success" ? (
-            <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-xl bg-card p-8 text-center shadow-xl">
-              <CheckCircle2 className="size-12 text-green-500" aria-hidden="true" />
-              <p className="text-lg font-semibold">{isEdit ? "Invoice Updated" : "Invoice Generated Successfully"}</p>
-              <p className="text-sm text-muted-foreground">
-                Invoice {overlay.invoiceNumber} has been created
-                {overlay.customerEmail ? ` and emailed to ${overlay.customerEmail}` : ""}.
-              </p>
-              <Button
-                className="mt-2"
-                onClick={() => {
-                  setOverlay(null);
-                  setOpen(false);
-                }}
-              >
-                Close
-              </Button>
-            </div>
-          ) : (
-            <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-xl bg-card p-8 text-center shadow-xl">
-              <XCircle className="size-12 text-red-500" aria-hidden="true" />
-              <p className="text-lg font-semibold">Invoice Generation Failed</p>
-              <p className="text-sm text-muted-foreground">{overlay.message}</p>
-              <div className="mt-2 flex gap-2">
-                <Button onClick={() => setOverlay(null)}>Try Again</Button>
-                <Button variant="outline" onClick={() => setOverlay(null)}>
-                  Close
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-      ) : null}
     </Dialog>
   );
 }

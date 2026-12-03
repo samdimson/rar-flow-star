@@ -34,6 +34,7 @@ export const Route = createFileRoute("/_authenticated/documents")({
 });
 
 function DocumentsPage() {
+  const fileUrl = useFileUrl();
   const { data: docs = [], isLoading } = useDocuments();
   const { data: leads = [] } = useLeads();
   const { data: customers = [] } = useDocumentCustomers();
@@ -58,7 +59,6 @@ function DocumentsPage() {
       .includes(q);
   });
 
-  const fileUrl = useFileUrl();
   const open = (doc: DocumentRow) => {
     void fileUrl.open(doc.storage_path);
   };

@@ -18,6 +18,7 @@ import { useQueryClient } from "@tanstack/react-query";
 const BUCKET = "crm-files";
 
 export function DocumentsPanel({ leadId }: { leadId: string }) {
+  const fileUrl = useFileUrl();
   const { canEdit, user } = useAuth();
   const qc = useQueryClient();
   const { data: docs = [] } = useDocuments({ column: "lead_id", value: leadId });
@@ -59,7 +60,6 @@ export function DocumentsPanel({ leadId }: { leadId: string }) {
     }
   };
 
-  const fileUrl = useFileUrl();
   const open = (doc: DocumentRow) => {
     void fileUrl.open(doc.storage_path);
   };

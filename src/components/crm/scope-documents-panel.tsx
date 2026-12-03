@@ -42,6 +42,7 @@ export function ScopeDocumentsPanel({
   userId: string | null;
   canEdit: boolean;
 }) {
+  const fileUrl = useFileUrl();
   const qc = useQueryClient();
   const analyze = useServerFn(analyzeScopeDocument);
   const { data: docs = [] } = useDocuments({ column: "lead_id", value: leadId });
@@ -116,7 +117,6 @@ export function ScopeDocumentsPanel({
     }
   };
 
-  const fileUrl = useFileUrl();
   const open = (doc: DocumentRow) => {
     void fileUrl.open(doc.storage_path);
   };

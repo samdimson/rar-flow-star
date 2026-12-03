@@ -39,6 +39,7 @@ export function PolicyDocumentsPanel({
   userId: string | null;
   canEdit: boolean;
 }) {
+  const fileUrl = useFileUrl();
   const qc = useQueryClient();
   const analyze = useServerFn(analyzePolicyDocument);
   const { data: docs = [] } = useDocuments({ column: "lead_id", value: leadId });
@@ -112,7 +113,6 @@ export function PolicyDocumentsPanel({
     }
   };
 
-  const fileUrl = useFileUrl();
   const open = (doc: DocumentRow) => {
     void fileUrl.open(doc.storage_path);
   };

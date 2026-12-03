@@ -36,6 +36,7 @@ export const Route = createFileRoute("/_authenticated/invoices")({
 });
 
 function InvoicesPage() {
+  const fileUrl = useFileUrl();
   const { canViewFinance, loading } = useAuth();
   const rcvAccess = { allowed: canViewFinance };
   const { data: invoices = [], isLoading } = useInvoices();
@@ -78,7 +79,6 @@ function InvoicesPage() {
         (invoice.invoice_number ? d.file_name?.includes(invoice.invoice_number) : true),
     );
 
-  const fileUrl = useFileUrl();
   const openPdf = (doc: DocumentRow) => {
     void fileUrl.open(doc.storage_path);
   };

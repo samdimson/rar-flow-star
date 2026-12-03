@@ -224,6 +224,7 @@ function CategorySection({
 }
 
 function ContractsPage() {
+  const fileUrl = useFileUrl();
   const { canViewFinance } = useAuth();
   const { data: contracts = [], isLoading } = useContracts();
   const { data: documents = [] } = useDocuments();
@@ -240,7 +241,6 @@ function ContractsPage() {
   const docFor = (leadId: string | null, type: string) =>
     documents.find((d) => d.lead_id === leadId && d.category === type) ?? null;
 
-  const fileUrl = useFileUrl();
   const openDoc = (doc: DocumentRow) => {
     void fileUrl.open(doc.storage_path);
   };
