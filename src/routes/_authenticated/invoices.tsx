@@ -12,7 +12,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useInvoices, usePayments, useDocuments, type DocumentRow } from "@/lib/crm/api";
 import { currency, shortDate, titleCase } from "@/lib/crm/format";
 import { useAuth } from "@/hooks/use-auth";
-import { useEstimatorAccess } from "@/lib/crm/access";
 import { RcvInvoiceDialog } from "@/components/crm/rcv-invoice-dialog";
 import { ApplyPaymentDialog } from "@/components/crm/apply-payment-dialog";
 import { LeadIdentityHeader } from "@/components/crm/lead-identity-header";
@@ -37,7 +36,7 @@ export const Route = createFileRoute("/_authenticated/invoices")({
 
 function InvoicesPage() {
   const { canViewFinance, loading } = useAuth();
-  const rcvAccess = useEstimatorAccess();
+  const rcvAccess = { allowed: canViewFinance };
   const { data: invoices = [], isLoading } = useInvoices();
   const { data: payments = [] } = usePayments();
   const { data: docs = [] } = useDocuments();

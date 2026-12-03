@@ -3,17 +3,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
-import type { SeedReport } from "./seed-test-data.server";
+import type { TransactionalSeedReport } from "./seed-transactional.server";
 
-export type { SeedReport };
+export type { TransactionalSeedReport };
 
 export const seedTestData = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<SeedReport> => {
+  .handler(async ({ context }): Promise<TransactionalSeedReport> => {
     const { data: allowed } = await context.supabase.rpc("can_manage");
     if (!allowed) throw new Error("Only managers and admins can seed test data.");
-
-    throw new Error("Bulk reseeding is paused until the transactional seeder is ready. Existing test data is unchanged.");
+    const { runTransactionalSeed } = await import("./seed-transactional.server");
+    return runTransactionalSeed(context.supabase, context.userId);
   });
 
 export const seedTestInspectionReport = createServerFn({ method: "POST" })

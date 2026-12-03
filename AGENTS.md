@@ -13,3 +13,10 @@
 - `pipeline_tasks` is authoritative for transition metadata; `workflowCatalog()` must match it in regression tests so UI labels cannot silently drift.
 - New lead intake uses `create_lead` to create parent and child records atomically; this prevents orphan records under rep-scoped access.
 - Workflow integrity tests use rolled-back RAR-T fixtures and never mutate persisted business records.
+- Outbound email goes only through `src/lib/crm/mail.server.ts` (`sendMail`), which reads `EMAIL_FROM` and logs every attempt to `email_log`; one sender keeps deliverability and auditing consistent.
+- Server functions authorize with `src/lib/crm/authz.server.ts` (`assertCanEditLead`, `assertFinanceForLead`, `assertManager`) before touching a lead; a signed-in session alone is not enough.
+- Business dates and times use America/Chicago via `src/lib/crm/tz.ts`; UTC dates mislabel evening events.
+- Invoice amounts, balances and milestone payouts are computed in the database (`invoice_compute`, payout snapshots), never trusted from the client.
+- New sign-ups get a profile only; roles come from manager invites in `user_roles`, so self sign-up cannot grant access.
+- Test data is created only through `advance_lead`/`create_lead` (transactional seeder); `purge_test_data` runs only on Sam's explicit "purge test data now".
+- PL/pgSQL functions must not declare variables named like columns they query (e.g. `kind`); ambiguity errors break transitions at runtime only.

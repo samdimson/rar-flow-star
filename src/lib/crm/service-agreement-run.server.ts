@@ -13,6 +13,7 @@ import {
   sendServiceAgreementEmail,
   toBase64,
 } from "./service-agreement.server";
+import { assertCanEditLead } from "./authz.server";
 
 const BUCKET = "crm-files";
 
@@ -35,6 +36,7 @@ export async function runSignServiceAgreement(
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const db: any = supabaseAdmin;
   const leadId = input.leadId;
+  await assertCanEditLead(authed, leadId);
 
   if (!input.homeownerSignature || !input.repSignature) {
     throw new Error("Both the homeowner and representative signatures are required.");

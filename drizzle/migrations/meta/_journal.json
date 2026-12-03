@@ -36,6 +36,83 @@
       "when": 1796319507929,
       "tag": "0004_transactional_audited_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796320740832,
+      "tag": "0005_phase2_gates_rescission_cancel",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796320811322,
+      "tag": "0006_phase3_scoped_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796320883684,
+      "tag": "0007_phase4_milestone_payouts",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796320955272,
+      "tag": "0008_phase5_invoicing",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796321147343,
+      "tag": "0009_phase6_8_email_health_harness",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796321272681,
+      "tag": "0010_phase8_role_harness_complete",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796321322178,
+      "tag": "0011_harness_fix_activity_fixture",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796321792750,
+      "tag": "0012_coc_issued_backfill_central_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796322176579,
+      "tag": "0013_fix_advance_lead_kind_ambiguity",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796322226846,
+      "tag": "0014_phase1_checks_fill_new_gates",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796322244933,
+      "tag": "0015_phase1_checks_fill_coc_gate",
+      "breakpoints": true
     }
   ]
 }

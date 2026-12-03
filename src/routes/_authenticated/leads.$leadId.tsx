@@ -40,6 +40,7 @@ import {
   usePayments,
   useProductionJob,
   useProfiles,
+  useAllRoles,
   useStageHistory,
   useTasks,
   useUpsert,
@@ -50,6 +51,7 @@ import { currency, currencyExact, dateTime, shortDate, titleCase } from "@/lib/c
 import { canSignServiceAgreement } from "@/lib/crm/service-agreement";
 import { useInspectionReports } from "@/lib/crm/inspection-reports";
 import { canSignRoofingContract } from "@/lib/crm/roofing-contract";
+import { CancelLeadDialog } from "@/components/crm/cancel-lead-dialog";
 
 import { laborLabel, laborRate } from "@/lib/crm/labor";
 import {
@@ -232,6 +234,7 @@ function LeadDetail() {
   const { data: changeOrders = [] } = useChangeOrders({ column: "lead_id", value: leadId });
   const { data: history = [] } = useStageHistory({ column: "lead_id", value: leadId });
   const { data: profiles = [] } = useProfiles();
+  const { data: allRoles = [] } = useAllRoles();
   const { data: leadDocuments = [] } = useDocuments({ column: "lead_id", value: leadId });
   const { hasComplete: hasCompleteInspection } = useInspectionReports(leadId);
 
@@ -364,6 +367,11 @@ function LeadDetail() {
   }
 
   const repOptions = profiles.map((p) => ({ value: p.id, label: p.full_name || p.email || p.id }));
+  // RAR-16: production manager picker lists only PM, owner/manager and admin roles.
+  const pmIds = new Set(
+    allRoles.filter((r) => ["production_manager", "owner_manager", "admin"].includes(r.role)).map((r) => r.user_id),
+  );
+  const pmOptions = repOptions.filter((o) => pmIds.has(o.value));
   const task = TASK_BY_CODE[lead.task_code];
   const customerName = `${lead.customer?.first_name ?? ""} ${lead.customer?.last_name ?? ""}`.trim();
 
@@ -371,9 +379,10 @@ function LeadDetail() {
     { name: "source", label: "Lead source", type: "select", options: LEAD_SOURCES.map((s) => ({ value: s.value, label: s.label })) },
     { name: "source_detail", label: "Source detail" },
     { name: "assigned_rep_id", label: "Assigned sales rep", type: "select", options: repOptions },
-    { name: "production_manager_id", label: "Production manager", type: "select", options: repOptions },
+    { name: "production_manager_id", label: "Production manager", type: "select", options: pmOptions },
     { name: "estimated_value", label: "Estimated value ($)", type: "number" },
-    { name: "contract_amount", label: "Contract amount ($)", type: "number" },
+    // Contract amount comes from signing / approved change orders; only owners and finance edit it directly.
+    ...(canManage || canViewFinance ? [{ name: "contract_amount", label: "Contract amount ($)", type: "number" } as FieldSpec] : []),
     { name: "storm_date", label: "Storm / date of damage", type: "date" },
     { name: "inspection_date", label: "Inspection date", type: "date" },
     { name: "contract_signed_at", label: "Contract signed", type: "date" },
@@ -427,7 +436,7 @@ function LeadDetail() {
   ];
 
   const productionFields: FieldSpec[] = [
-    { name: "production_manager_id", label: "Production manager", type: "select", options: repOptions },
+    { name: "production_manager_id", label: "Production manager", type: "select", options: pmOptions },
     { name: "crew_name", label: "Crew" },
     { name: "install_date", label: "Install date", type: "date" },
     {
@@ -615,7 +624,10 @@ function LeadDetail() {
                     </Link>
                   </Button>
                 ) : null}
-                {!lead.contract_signed_at && canSignRoofingContract(lead.task_code) && canEdit ? (
+                {lead.status !== "lost" && Number(lead.task_code) >= 4.1 && canEdit && (canManage || lead.assigned_rep_id === user?.id) ? (
+                  <CancelLeadDialog leadId={lead.id} />
+                ) : null}
+                {!lead.contract_signed_at && canSignRoofingContract(lead.task_code, canManage) && canEdit && (canManage || lead.assigned_rep_id === user?.id) ? (
                   <Button asChild size="sm" className="mx-1 h-8">
                     <Link to="/contract" search={{ leadId: lead.id }}>
                       <PenLine className="size-4" aria-hidden="true" /> Sign Contract
@@ -1117,6 +1129,7 @@ function LeadDetail() {
               leadId={leadId}
               canEdit={canEdit}
               taskCode={lead?.task_code ?? null}
+              cocIssuedAt={(production as { coc_issued_at?: string | null } | null | undefined)?.coc_issued_at ?? null}
               cocSignedAt={production?.coc_signed_at ?? null}
               cocEmailedAt={
                 (production as { coc_emailed_at?: string | null } | null | undefined)?.coc_emailed_at ?? null
@@ -1277,7 +1290,7 @@ function LeadDetail() {
               leadId={leadId}
               netAmount={lead.net_amount ?? null}
               contractAmount={lead.contract_amount ?? null}
-              canManage={canManage}
+              canManage={canViewFinance}
               visible={canManage || lead.assigned_rep_id === user?.id}
             />
           </TabsContent>

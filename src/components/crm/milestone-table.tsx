@@ -79,12 +79,13 @@ export function MilestoneTable({
                 </td>
               ) : null}
               <td className="px-3 py-2.5">
-                {MILESTONE_LABELS[p.milestone] ?? `Milestone ${p.milestone}`}
-                {p.triggered_by_task ? (
-                  <span className="block text-xs text-muted-foreground">
-                    Task {p.triggered_by_task}
-                  </span>
-                ) : null}
+                {p.kind === "clawback" ? `Clawback — M${p.milestone}` : (MILESTONE_LABELS[p.milestone] ?? `Milestone ${p.milestone}`)}
+                <span className="block text-xs text-muted-foreground">
+                  {p.triggered_by_task ? `Task ${p.triggered_by_task}` : ""}
+                  {p.tier_rate != null ? ` · tier ${(Number(p.tier_rate) * 100).toFixed(1)}%` : ""}
+                  {p.net_snapshot != null ? ` · net ${currencyExact(Number(p.net_snapshot))}` : ""}
+                </span>
+                {p.notes ? <span className="block text-xs text-amber-600">{p.notes}</span> : null}
               </td>
               <td className="px-3 py-2.5">
                 <StatusBadge status={p.status} />
@@ -94,18 +95,23 @@ export function MilestoneTable({
                 {dateTime(p.triggered_at)}
                 {p.paid_at ? (
                   <span className="block text-xs">Paid {dateTime(p.paid_at)}</span>
+                ) : p.eligible_at && p.status === "pending" ? (
+                  <span className="block text-xs">Payable from {dateTime(p.eligible_at)}</span>
                 ) : null}
               </td>
               {canManage ? (
                 <td className="px-3 py-2.5">
-                  {p.status === "paid" ? (
+                  {p.status !== "pending" || (p.eligible_at != null && new Date(p.eligible_at) > new Date()) ? (
                     <span className="text-xs text-muted-foreground">—</span>
                   ) : (
                     <Button
                       size="sm"
                       variant="outline"
                       disabled={markPaid.isPending}
-                      onClick={() => markPaid.mutate(p.id)}
+                      onClick={() => {
+                        const reference = window.prompt("Payment reference (check #, ACH id)") ?? "";
+                        markPaid.mutate({ id: p.id, reference });
+                      }}
                     >
                       Mark paid
                     </Button>

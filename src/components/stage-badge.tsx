@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { STAGES, TASK_BY_CODE, type StageId } from "@/lib/crm/workflow";
+import { displayCode, STAGES, TASK_BY_CODE, type StageId } from "@/lib/crm/workflow";
 
 const stageTone: Record<StageId, string> = {
   1: "bg-muted text-muted-foreground",
@@ -38,7 +38,7 @@ export function TaskBadge({ code, className }: { code: string; className?: strin
       )}
       title={task?.description}
     >
-      <span className="font-mono text-[11px] font-semibold text-primary">{task?.displayCode ?? code}</span>
+      <span className="font-mono text-[11px] font-semibold text-primary">{displayCode(code)}</span>
       <span className="truncate text-foreground">{task?.name ?? "Unknown task"}</span>
     </span>
   );

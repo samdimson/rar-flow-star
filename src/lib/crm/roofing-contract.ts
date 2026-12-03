@@ -167,7 +167,7 @@ export const contractPayment2 = (fields: RoofingContractFields): number =>
 export const contractHomeownerTotal = (fields: RoofingContractFields): number =>
   num(fields.deductibleAmount);
 
-/** The roofing contract is signable at task 5.1 (Contract Signed — Sold). */
-export function canSignRoofingContract(taskCode: string | null | undefined): boolean {
-  return taskCode === "5.1";
+/** Signable at 4.1/4.2 (signing advances the lead to 5.1); a manager may re-sign at 5.1. */
+export function canSignRoofingContract(taskCode: string | null | undefined, isManager = false): boolean {
+  return taskCode === "4.1" || taskCode === "4.2" || (isManager && taskCode === "5.1");
 }

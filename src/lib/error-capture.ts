@@ -5,6 +5,13 @@ let lastCapturedError: { error: unknown; at: number } | undefined;
 const TTL_MS = 5_000;
 
 function record(error: unknown) {
+  // RAR-37: a bare `undefined` rejection carries no stack; record a synthetic Error with the route instead.
+  if (error === undefined || error === null) {
+    const where = typeof location !== "undefined" ? location.pathname : "server";
+    error = new Error(`Non-Error value thrown (${String(error)}) at ${where}`);
+  } else if (!(error instanceof Error) && typeof error !== "string") {
+    error = new Error(`Non-Error value thrown: ${safeStringify(error)}`);
+  }
   lastCapturedError = { error, at: Date.now() };
 }
 

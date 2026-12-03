@@ -15,7 +15,7 @@ export type TestReport = {
   summary: { passed: number; failed: number; total: number; duration_ms: number };
 };
 
-const TIMEOUT_MS = 10_000;
+const TIMEOUT_MS = 30_000;
 
 function money(n: number) {
   return `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -35,7 +35,7 @@ export const runCrmTests = createServerFn({ method: "POST" })
       const add = (id: string, description: string, ok: boolean, detail: string) =>
         results.push({ id, description, status: ok ? "PASS" : "FAIL", detail });
 
-      for (const rpc of ["run_workflow_integrity_tests", "run_intake_integrity_tests"] as const) {
+      for (const rpc of ["run_workflow_integrity_tests", "run_intake_integrity_tests", "run_role_harness"] as const) {
         const { data: integrity, error: integrityError } = await context.supabase.rpc(rpc);
         if (integrityError) {
           add(`T-P1-${rpc}`, "Phase 1 rollback regression checks", false, integrityError.message);
@@ -383,7 +383,7 @@ export const runCrmTests = createServerFn({ method: "POST" })
     const results = await Promise.race([
       work,
       new Promise<TestResult[]>((_, reject) =>
-        setTimeout(() => reject(new Error("Test run exceeded the 10 second limit.")), TIMEOUT_MS),
+        setTimeout(() => reject(new Error("Test run exceeded the 30 second limit.")), TIMEOUT_MS),
       ),
     ]);
 

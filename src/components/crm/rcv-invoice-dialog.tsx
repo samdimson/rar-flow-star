@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { currencyExact, shortDate, todayIso } from "@/lib/crm/format";
+import { useAuth } from "@/hooks/use-auth";
 import { generateRcvInvoice, emailRcvInvoice } from "@/lib/crm/rcv-invoice.functions";
 import { roofTypeLabel } from "@/lib/crm/workflow";
 import { LeadIdentityHeader } from "@/components/crm/lead-identity-header";
@@ -182,6 +183,9 @@ export function RcvInvoiceDialog({
   const [overlay, setOverlay] = useState<OverlayState>(null);
   const [propertyAddress, setPropertyAddress] = useState("");
 
+  const { canManage } = useAuth();
+  const [overrideAmount, setOverrideAmount] = useState("");
+  const [overrideReason, setOverrideReason] = useState("");
   const generate = useServerFn(generateRcvInvoice);
   const sendEmail = useServerFn(emailRcvInvoice);
   const queryClient = useQueryClient();
@@ -320,11 +324,16 @@ export function RcvInvoiceDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded]);
 
-  const totals = useMemo(() => {
-    const proceeds = num(form.rcv) - Math.abs(num(form.deductible));
-    const invoiceTotal = num(form.payment1) + num(form.payment2);
-    return { proceeds, invoiceTotal, balance: invoiceTotal - num(form.paymentsReceived) };
-  }, [form]);
+  // Server formula is authoritative (RAR-05/18); the browser only displays it.
+  const { data: computed } = useQuery({
+    queryKey: ["rcv-invoice-compute", targetLeadId],
+    enabled: open && !!targetLeadId,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("compute_rcv_invoice", { p_lead_id: targetLeadId! });
+      if (error) throw error;
+      return data as Record<string, number>;
+    },
+  });
 
   const set = (key: keyof Form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -345,17 +354,22 @@ export function RcvInvoiceDialog({
       });
       return;
     }
-    if (!num(form.rcv) || !num(form.payment1)) {
+    if (!Number(computed?.["rcv_total"] ?? 0)) {
       setOverlay({
         kind: "error",
-        message: "The PDF could not be created. Check that all required fields (RCV, Deductible, ACV) are filled in.",
+        message: "The claim has no RCV amount yet. Enter the adjuster RCV on the lead's Insurance tab first.",
       });
+      return;
+    }
+    if (overrideAmount.trim() && !overrideReason.trim()) {
+      setOverlay({ kind: "error", message: "An override amount needs a reason." });
       return;
     }
 
     setOverlay({ kind: "generating" });
+    let generated: { invoiceNumber: string };
     try {
-      await generate({
+      generated = await generate({
         data: {
           leadId: targetLeadId,
           customerId,
@@ -379,6 +393,8 @@ export function RcvInvoiceDialog({
           payment2: num(form.payment2),
           paymentsReceived: num(form.paymentsReceived),
           origin: window.location.origin,
+          overrideAmount: canManage && overrideAmount.trim() ? num(overrideAmount) : null,
+          overrideReason: canManage && overrideAmount.trim() ? overrideReason.trim() : null,
         },
       });
     } catch (error) {
@@ -388,7 +404,7 @@ export function RcvInvoiceDialog({
 
     if (isEdit) {
       await queryClient.invalidateQueries();
-      setOverlay({ kind: "success", invoiceNumber: form.invoiceNumber, customerEmail: null });
+      setOverlay({ kind: "success", invoiceNumber: generated.invoiceNumber, customerEmail: null });
       return;
     }
 
@@ -398,7 +414,7 @@ export function RcvInvoiceDialog({
       const res = (await sendEmail({
         data: {
           leadId: targetLeadId,
-          invoiceNumber: form.invoiceNumber,
+          invoiceNumber: generated.invoiceNumber,
           customerEmail: form.billToEmail,
           propertyAddress: propertyAddress || form.billToAddress,
         },
@@ -415,11 +431,11 @@ export function RcvInvoiceDialog({
         message:
           emailReason === "email_not_configured"
             ? "Invoice PDF was created, but no email provider is connected yet, so it was not sent. Download the PDF from Documents and send manually."
-            : "Invoice PDF was created but email delivery failed. Download the PDF from Documents and send manually.",
+            : "Invoice PDF was created but email delivery failed (see the email log). Download the PDF from Documents and send manually.",
       });
       return;
     }
-    setOverlay({ kind: "success", invoiceNumber: form.invoiceNumber, customerEmail: form.billToEmail });
+    setOverlay({ kind: "success", invoiceNumber: generated.invoiceNumber, customerEmail: form.billToEmail });
   };
 
   const money = (n: number) => currencyExact(n);
@@ -532,27 +548,39 @@ export function RcvInvoiceDialog({
             <Textarea id="rcv-scope" rows={5} value={form.scope} onChange={(e) => set("scope")(e.target.value)} />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <dl className="grid gap-1 rounded-lg border border-border bg-muted/30 p-3 text-sm" aria-label="Server-computed invoice">
             {(
               [
-                ["rcv", "RCV ($)"],
-                ["deductible", "Deductible ($, shown as negative)"],
-                ["payment1", "Payment 1 — Initial ACV ($)"],
-                ["payment2", "Payment 2 — Recoverable depreciation ($)"],
-              ] as [keyof Form, string][]
+                ["rcv_amount", "Adjuster RCV"],
+                ["supplements_approved", "Approved supplements"],
+                ["rcv_total", "RCV total"],
+                ["deductible", "Deductible (homeowner line)"],
+                ["depreciation_recoverable", "Recoverable depreciation"],
+                ["depreciation_non_recoverable", "Non-recoverable depreciation"],
+                ["carrier_due", "Carrier amount due (invoice amount)"],
+              ] as const
             ).map(([key, label]) => (
-              <div key={key} className="space-y-1.5">
-                <Label htmlFor={`rcv-${key}`}>{label}</Label>
-                <Input
-                  id={`rcv-${key}`}
-                  type="number"
-                  step="0.01"
-                  value={form[key]}
-                  onChange={(e) => set(key)(e.target.value)}
-                />
+              <div key={key} className="flex justify-between">
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="font-medium">{money(Number(computed?.[key] ?? 0))}</dd>
               </div>
             ))}
-          </div>
+            <p className="pt-1 text-xs text-muted-foreground">
+              Calculated by the server: RCV + approved supplements − deductible − non-recoverable depreciation.
+            </p>
+          </dl>
+          {canManage ? (
+            <div className="grid gap-3 rounded-lg border border-dashed border-border p-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="rcv-override">Manager override amount ($, optional)</Label>
+                <Input id="rcv-override" type="number" step="0.01" value={overrideAmount} onChange={(e) => setOverrideAmount(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="rcv-override-reason">Override reason (audited)</Label>
+                <Input id="rcv-override-reason" value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} />
+              </div>
+            </div>
+          ) : null}
 
           <div className="space-y-2 rounded-lg border border-border p-3">
             <Label>Payments received</Label>
@@ -569,44 +597,18 @@ export function RcvInvoiceDialog({
               <p className="text-sm text-muted-foreground">No payments recorded yet — enter 0.</p>
             )}
             <p className="text-sm font-medium">Total received: {money(loaded?.paid ?? 0)}</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="rcv-paymentsReceived">Payments received ($)</Label>
-                <Input
-                  id="rcv-paymentsReceived"
-                  type="number"
-                  step="0.01"
-                  value={form.paymentsReceived}
-                  onChange={(e) => set("paymentsReceived")(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="rcv-paymentDate">Payment date</Label>
-                <Input
-                  id="rcv-paymentDate"
-                  type="date"
-                  value={form.paymentDate}
-                  onChange={(e) => set("paymentDate")(e.target.value)}
-                />
-              </div>
-            </div>
           </div>
 
           <dl className="rounded-lg border border-border p-3 text-sm">
             <div className="flex justify-between py-1">
-              <dt>Total insurance proceeds (RCV − deductible)</dt>
-              <dd className="font-medium">{money(totals.proceeds)}</dd>
+              <dt>Invoice amount (carrier due)</dt>
+              <dd className="font-medium">{money(Number(computed?.["invoice_amount"] ?? 0))}</dd>
             </div>
             <div className="flex justify-between py-1">
-              <dt>Invoice total (Payment 1 + Payment 2)</dt>
-              <dd className="font-medium">{money(totals.invoiceTotal)}</dd>
-            </div>
-            <div className="flex justify-between py-1">
-              <dt className="font-semibold">Balance due</dt>
-              <dd className="font-semibold text-orange-500">{money(totals.balance)}</dd>
+              <dt className="font-semibold">Balance due (incl. deductible, less payments)</dt>
+              <dd className="font-semibold text-orange-500">{money(Number(computed?.["balance"] ?? 0))}</dd>
             </div>
           </dl>
-
         </div>
 
         <DialogFooter>

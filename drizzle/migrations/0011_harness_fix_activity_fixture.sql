@@ -1,0 +1,1 @@
+DO $do$ BEGIN EXECUTE replace(pg_get_functiondef('public.run_role_harness'::regproc), $x$INSERT INTO public.activities(lead_id,type,subject,actor_id) VALUES(other,'note','Harness',me);$x$, $x$PERFORM public.log_activity(other,'note','Harness',NULL);$x$); END $do$;

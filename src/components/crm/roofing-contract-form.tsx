@@ -233,7 +233,8 @@ export function RoofingContractForm({ leadId, onDone }: { leadId: string; onDone
       });
       await queryClient.invalidateQueries();
       setResult({ recipient: response.recipient ?? fields.email, emailed: response.emailed });
-      if (!response.emailed && response.emailError) setError(response.emailError);
+      const problems = [response.advanceError, !response.emailed ? response.emailError : null].filter(Boolean);
+      if (problems.length) setError(problems.join(" "));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not execute the contract.");
     } finally {

@@ -8,7 +8,10 @@ import {
   num,
   type RoofingContractFields,
 } from "./roofing-contract";
+import { assertCanEditLead, isManager } from "./authz.server";
 import { buildRoofingContractPdf, sendRoofingContractEmail } from "./roofing-contract.server";
+import { workflowError } from "./workflow-rpc";
+import { toCentralDate } from "./tz";
 import { dataUrlToBytes, toBase64 } from "./service-agreement.server";
 
 const BUCKET = "crm-files";
@@ -32,6 +35,8 @@ export async function runSignRoofingContract(
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const db: any = supabaseAdmin;
   const leadId = input.leadId;
+  await assertCanEditLead(authed, leadId);
+  const manager = await isManager(authed);
 
   if (!input.homeownerSignature || !input.repSignature) {
     throw new Error("Both the homeowner and representative signatures are required.");
@@ -47,9 +52,9 @@ export async function runSignRoofingContract(
     .single();
   if (leadError || !lead) throw new Error(leadError?.message ?? "Lead not found");
 
-  if (!canSignRoofingContract(lead.task_code)) {
+  if (!canSignRoofingContract(lead.task_code, manager)) {
     throw new Error(
-      "This lead is not at the contract signing step (task 5.1). Advance the lead before signing the contract.",
+      "The contract can be signed at task 4.1 or 4.2 (a manager can re-sign at 5.1).",
     );
   }
 
@@ -62,7 +67,8 @@ export async function runSignRoofingContract(
   }
 
   const signedAt = new Date().toISOString();
-  const signedDate = signedAt.slice(0, 10);
+  // Business date of the signature in Central time (RAR-26).
+  const signedDate = toCentralDate(signedAt);
   const lastName =
     lead.customer?.last_name ||
     input.fields.homeownerName.trim().split(/\s+/).slice(-1)[0] ||
@@ -124,7 +130,7 @@ export async function runSignRoofingContract(
     customer_id: lead.customer_id ?? null,
     contract_type: "contract",
     contract_amount: contractAmount,
-    signed_at: signedAt,
+    signed_at: signedDate,
     status: "active",
     // The contract's insurance-proceeds endorsement is the direction to pay,
     // signed at the same moment by the homeowner.
@@ -138,9 +144,19 @@ export async function runSignRoofingContract(
     if (error) throw new Error(`Could not record the contract: ${error.message}`);
   }
 
+  // Re-signing never drops supplements already applied as approved change orders (RAR-34).
+  const { data: approvedOrders } = await db
+    .from("change_orders")
+    .select("amount, description")
+    .eq("lead_id", leadId)
+    .eq("status", "approved")
+    .eq("homeowner_approved", true);
+  const appliedTotal = (approvedOrders ?? [])
+    .filter((row: any) => row.description !== "Supplement recorded at contract signing")
+    .reduce((sum: number, row: any) => sum + Number(row.amount ?? 0), 0);
   const { error: leadUpdateError } = await db
     .from("leads")
-    .update({ contract_signed_at: signedAt, contract_amount: contractAmount })
+    .update({ contract_signed_at: signedDate, contract_amount: contractAmount + appliedTotal })
     .eq("id", leadId);
   if (leadUpdateError) throw new Error(leadUpdateError.message);
 
@@ -172,6 +188,17 @@ export async function runSignRoofingContract(
     const { error: coError } = await db.from("change_orders").delete().eq("id", existingChangeOrder.id);
     if (coError) throw new Error(`Could not clear the supplement change order: ${coError.message}`);
   }
+
+  // contract_amount = signed base + every approved change order (supplements included), applied once.
+  const { data: finalOrders } = await db
+    .from("change_orders")
+    .select("amount")
+    .eq("lead_id", leadId)
+    .eq("status", "approved")
+    .eq("homeowner_approved", true);
+  const finalAmount =
+    contractAmount + (finalOrders ?? []).reduce((sum: number, row: any) => sum + Number(row.amount ?? 0), 0);
+  await db.from("leads").update({ contract_amount: Math.round(finalAmount * 100) / 100 }).eq("id", leadId);
 
   let rep: { full_name?: string; phone?: string | null; email?: string | null } | null = null;
   if (lead.assigned_rep_id) {
@@ -207,6 +234,8 @@ export async function runSignRoofingContract(
       text,
       pdfBase64: toBase64(pdfBytes),
       fileName,
+      leadId,
+      sentBy: userId,
     });
     emailed = result.ok;
     emailError = result.ok ? null : (result.error ?? "Email send failed");
@@ -222,5 +251,14 @@ export async function runSignRoofingContract(
     actor_id: userId,
   });
 
-  return { signedAt, storagePath, contractAmount, emailed, emailError, recipient };
+  // Advance to 5.1 as the caller so gates, rescission and audit run in the workflow transaction.
+  let advanced = lead.task_code === "5.1";
+  let advanceError: string | null = null;
+  if (!advanced) {
+    const { error } = await authed.rpc("advance_lead", { p_lead_id: leadId, p_to_code: "5.1" });
+    if (error) advanceError = `Contract saved, but the lead could not move to 5.1: ${workflowError(error).message}`;
+    else advanced = true;
+  }
+
+  return { signedAt, storagePath, contractAmount, emailed, emailError, recipient, advanced, advanceError };
 }

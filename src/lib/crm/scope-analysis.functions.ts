@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -82,10 +83,21 @@ const PROMPT = `Analyze this insurance carrier property damage estimate (Xactima
 JSON keys, exactly: carrier, claim_number, policy_number, rcv_total, acv_total, deductible_net, deductible_gross, depreciation_total, depreciation_recoverable, depreciation_non_recoverable, code_upgrade_amount, documentation_required, excluded_items, category_breakdown, overall_summary.
 All values are concise plain-text strings except category_breakdown, which is an array of objects { "category": string, "rcv": string, "acv": string }. Use "Not stated in document" when the estimate does not address a field. overall_summary is 2-3 sentences for the sales rep.`;
 
+const AnalyzeScopeInputSchema = z.object({
+  leadId: z.string().uuid(),
+  documentId: z.string().uuid(),
+  storagePath: z.string().min(1).max(500),
+  fileName: z.string().min(1).max(300),
+  mimeType: z.string().max(120).nullable(),
+});
+
 export const analyzeScopeDocument = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: AnalyzeScopeInput) => data)
+  .inputValidator((data: unknown) => AnalyzeScopeInputSchema.parse(data))
   .handler(async ({ data, context }): Promise<{ summary: ScopeSummary }> => {
+    const { assertCanEditLead } = await import("./authz.server");
+    await assertCanEditLead(context.supabase, data.leadId);
+    if (!data.storagePath.startsWith(`leads/${data.leadId}/`)) throw new Error("The file does not belong to this lead.");
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) throw new Error("AI is not configured for this project (missing gateway key).");
 

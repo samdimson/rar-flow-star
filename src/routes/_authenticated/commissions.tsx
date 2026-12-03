@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/hooks/use-auth";
 import { useAllRoles, useProfiles } from "@/lib/crm/api";
 import {
+  exportPayoutsCsv,
   useCommissionTiers,
   useCompanyCommissionSummary,
   useJobsCommissionDetail,
@@ -21,6 +22,8 @@ import {
   startOfYearIso,
 } from "@/lib/crm/commissions";
 import { currencyExact } from "@/lib/crm/format";
+import { toCentralDate } from "@/lib/crm/tz";
+import { toast } from "sonner";
 
 const title = "Commissions — Rise Above Roofing Oklahoma CRM";
 const description =
@@ -207,6 +210,23 @@ function CommissionsPage() {
             <Button variant="outline" size="sm" onClick={exportCsv} disabled={jobs.length === 0}>
               <Download className="mr-2 h-4 w-4" />
               Export CSV
+            </Button>
+          ) : null}
+          {canViewFinance ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const today = toCentralDate();
+                const from = window.prompt("Payroll export — payable from (YYYY-MM-DD)", `${today.slice(0, 8)}01`);
+                if (!from) return;
+                const to = window.prompt("Payroll export — payable through (YYYY-MM-DD)", today);
+                if (!to) return;
+                void exportPayoutsCsv(from, to).then((n) => toast.success(`Exported ${n} payout rows`), (e: Error) => toast.error(e.message));
+              }}
+            >
+              <Download className="mr-2 h-4 w-4" />
+              Payroll CSV
             </Button>
           ) : null}
         </div>

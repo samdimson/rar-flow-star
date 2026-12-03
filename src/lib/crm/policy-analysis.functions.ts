@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -64,10 +65,20 @@ const str = (value: unknown): string | null => {
   return JSON.stringify(value);
 };
 
+const AnalyzePolicyInputSchema = z.object({
+  leadId: z.string().uuid(),
+  storagePath: z.string().min(1).max(500),
+  fileName: z.string().min(1).max(300),
+  mimeType: z.string().max(120).nullable(),
+});
+
 export const analyzePolicyDocument = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: AnalyzePolicyInput) => data)
+  .inputValidator((data: unknown) => AnalyzePolicyInputSchema.parse(data))
   .handler(async ({ data, context }): Promise<{ summary: PolicySummary }> => {
+    const { assertCanEditLead } = await import("./authz.server");
+    await assertCanEditLead(context.supabase, data.leadId);
+    if (!data.storagePath.startsWith(`leads/${data.leadId}/`)) throw new Error("The file does not belong to this lead.");
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) throw new Error("AI is not configured for this project (missing gateway key).");
 

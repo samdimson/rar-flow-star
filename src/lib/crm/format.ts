@@ -1,3 +1,5 @@
+import { BUSINESS_TZ, formatDateOnly, toCentralDate } from "./tz";
+
 export const currency = (n: number | null | undefined) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -8,22 +10,26 @@ export const currency = (n: number | null | undefined) =>
 export const currencyExact = (n: number | null | undefined) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(n ?? 0));
 
+/** Date-only values render as entered; instants render in Central time (RAR-26). */
 export const shortDate = (value: string | null | undefined) => {
   if (!value) return "—";
-  const d = new Date(value.length <= 10 ? `${value}T12:00:00` : value);
+  if (value.length <= 10) return formatDateOnly(value);
+  const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: BUSINESS_TZ });
 };
 
 export const dateTime = (value: string | null | undefined) => {
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
+  if (value.length <= 10) return formatDateOnly(value, { month: "short", day: "numeric" });
   return d.toLocaleString("en-US", {
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    timeZone: BUSINESS_TZ,
   });
 };
 
@@ -37,7 +43,8 @@ export const relativeDays = (value: string | null | undefined) => {
 
 export const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 
-export const todayIso = () => isoDate(new Date());
+/** Today's business date in Central time. */
+export const todayIso = () => toCentralDate(new Date());
 
 export const daysFromNowIso = (days: number) => {
   const d = new Date();

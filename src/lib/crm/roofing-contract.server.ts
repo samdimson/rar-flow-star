@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { sendMail } from "./mail.server";
 
 import {
   RC_ADDRESS,
@@ -293,40 +294,17 @@ export async function sendRoofingContractEmail(args: {
   text: string;
   pdfBase64: string;
   fileName: string;
-}): Promise<{ ok: boolean; error?: string }> {
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const resendKey = process.env["RESEND_API_KEY"];
-  if (!lovableKey || !resendKey) {
-    return { ok: false, error: "Email provider is not connected yet (Resend connection missing)." };
-  }
-  try {
-    const response = await fetch("https://connector-gateway.lovable.dev/resend/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${lovableKey}`,
-        "X-Connection-Api-Key": resendKey,
-      },
-      body: JSON.stringify({
-        from: `${RC_COMPANY} <onboarding@resend.dev>`,
-        to: [args.to],
-        cc: args.cc,
-        subject: args.subject,
-        text: args.text,
-        html: `<pre style="font-family:Arial,sans-serif;font-size:14px;white-space:pre-wrap;margin:0">${args.text
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")}</pre>`,
-        attachments: [{ filename: args.fileName, content: args.pdfBase64 }],
-      }),
-    });
-    if (!response.ok) {
-      const errorBody = await response.text();
-      console.error(`Resend request failed [${response.status}]: ${errorBody}`);
-      return { ok: false, error: `Email provider request failed [${response.status}]: ${errorBody}` };
-    }
-    return { ok: true };
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : "Unknown send error" };
-  }
+  leadId?: string | null;
+  sentBy?: string | null;
+}): Promise<{ ok: boolean; error?: string | undefined }> {
+  return sendMail({
+    to: [args.to],
+    cc: args.cc,
+    subject: args.subject,
+    text: args.text,
+    attachments: [{ filename: args.fileName, content: args.pdfBase64 }],
+    leadId: args.leadId,
+    kind: "roofing_contract",
+    sentBy: args.sentBy,
+  });
 }

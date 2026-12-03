@@ -42,6 +42,14 @@ const GROUPS: { heading: string; prefix: string }[] = [
   { heading: "Relationship integrity", prefix: "T-R" },
   { heading: "Financial integrity", prefix: "T-F" },
   { heading: "Notifications", prefix: "T-N" },
+  { heading: "Six-role harness — sales rep", prefix: "H-REP" },
+  { heading: "Six-role harness — production manager", prefix: "H-PM" },
+  { heading: "Six-role harness — office admin", prefix: "H-OFF" },
+  { heading: "Six-role harness — owner / manager", prefix: "H-MGR" },
+  { heading: "Six-role harness — admin", prefix: "H-ADM" },
+  { heading: "Six-role harness — viewer", prefix: "H-VIEW" },
+  { heading: "Six-role harness — platform", prefix: "H-PLAT" },
+  { heading: "Harness errors", prefix: "H-CRASH" },
 ];
 
 function TestRunnerPage() {
@@ -62,7 +70,7 @@ function TestRunnerPage() {
       if (result.errors.length) {
         toast.error(`Seed finished with ${result.errors.length} error(s) — see the report below`);
       } else {
-        toast.success(`Seeded ${result.leads_created} lead(s)`);
+        toast.success(`Seeded ${result.created.length} lead(s) through ${result.advanced} workflow moves`);
       }
       mutation.mutate();
     },
@@ -113,10 +121,10 @@ function TestRunnerPage() {
           <Button
             variant="outline"
             onClick={() => seedMutation.mutate()}
-            disabled
-            title="Bulk reseeding is paused until the Phase 8 transactional seeder replaces direct workflow writes."
+            disabled={seedMutation.isPending}
+            title="Adds 11 new RAR-T test leads using only the workflow engine (create_lead + advance_lead)."
           >
-            {seedMutation.isPending ? "Seeding…" : "Seed all test data"}
+            {seedMutation.isPending ? "Seeding…" : "Add transactional test leads"}
           </Button>
           <Button onClick={() => mutation.mutate()} disabled={mutation.isPending}>
             {mutation.isPending ? "Running…" : "Re-run all"}
@@ -178,17 +186,9 @@ function TestRunnerPage() {
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {(
               [
-                ["Leads", seedReport.leads_created],
-                ["Customers", seedReport.customers_created],
-                ["Properties", seedReport.properties_created],
-                ["Invoices", seedReport.invoices_created],
-                ["Payments", seedReport.payments_created],
-                ["Documents", seedReport.documents_created],
-                ["Tasks", seedReport.tasks_created],
-                ["Appointments", seedReport.appointments_created],
-                ["Activities", seedReport.activities_created],
-                ["Milestone payouts", seedReport.milestone_payouts_created],
-                ["Skipped (already seeded)", seedReport.skipped.length],
+                ["Leads created", seedReport.created.length],
+                ["Workflow moves (advance_lead)", seedReport.advanced],
+                ["Direct task_code writes", seedReport.directTaskWrites],
               ] as [string, number][]
             ).map(([label, value]) => (
               <div key={label} className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
@@ -197,6 +197,9 @@ function TestRunnerPage() {
               </div>
             ))}
           </div>
+          {seedReport.created.length ? (
+            <p className="mt-2 text-xs text-muted-foreground">{seedReport.created.join(", ")}</p>
+          ) : null}
           {seedReport.errors.length ? (
             <ul className="mt-3 space-y-1 text-xs text-destructive">
               {seedReport.errors.map((err) => (

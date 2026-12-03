@@ -64,6 +64,13 @@ export type Database = {
             referencedRelation: "leads"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "activities_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
+            referencedColumns: ["id"]
+          },
         ]
       }
       app_settings: {
@@ -144,6 +151,13 @@ export type Database = {
             referencedRelation: "leads"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "appointment_notifications_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
+            referencedColumns: ["id"]
+          },
         ]
       }
       appointments: {
@@ -199,6 +213,13 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointments_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
             referencedColumns: ["id"]
           },
         ]
@@ -281,6 +302,13 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "change_orders_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
             referencedColumns: ["id"]
           },
           {
@@ -392,6 +420,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "commissions_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "commissions_rule_id_fkey"
             columns: ["rule_id"]
             isOneToOne: false
@@ -499,6 +534,13 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contracts_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
             referencedColumns: ["id"]
           },
         ]
@@ -635,6 +677,65 @@ export type Database = {
             referencedRelation: "leads"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "documents_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_log: {
+        Row: {
+          created_at: string
+          error: string | null
+          id: string
+          kind: string
+          lead_id: string | null
+          provider_id: string | null
+          recipient: string
+          sent_by: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind: string
+          lead_id?: string | null
+          provider_id?: string | null
+          recipient: string
+          sent_by?: string | null
+          status: string
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind?: string
+          lead_id?: string | null
+          provider_id?: string | null
+          recipient?: string
+          sent_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_log_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_log_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
+            referencedColumns: ["id"]
+          },
         ]
       }
       estimate_line_items: {
@@ -743,7 +844,30 @@ export type Database = {
             referencedRelation: "leads"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "estimates_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
+            referencedColumns: ["id"]
+          },
         ]
+      }
+      holidays: {
+        Row: {
+          holiday_date: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          holiday_date: string
+          name: string
+        }
+        Update: {
+          holiday_date?: string
+          name?: string
+        }
+        Relationships: []
       }
       inspection_reports: {
         Row: {
@@ -798,6 +922,13 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inspection_reports_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
             referencedColumns: ["id"]
           },
         ]
@@ -903,6 +1034,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "insurance_claims_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "insurance_claims_scope_document_id_fkey"
             columns: ["scope_document_id"]
             isOneToOne: false
@@ -914,42 +1052,60 @@ export type Database = {
       invoices: {
         Row: {
           amount: number
+          balance: number | null
+          computed: Json | null
           created_at: string
+          deductible_amount: number
           due_at: string | null
           id: string
           invoice_number: string | null
+          invoice_type: string
           is_primary: boolean
           issued_at: string | null
           lead_id: string
           notes: string | null
+          paid_at: string | null
           status: string
+          storage_path: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           amount?: number
+          balance?: number | null
+          computed?: Json | null
           created_at?: string
+          deductible_amount?: number
           due_at?: string | null
           id?: string
           invoice_number?: string | null
+          invoice_type?: string
           is_primary?: boolean
           issued_at?: string | null
           lead_id: string
           notes?: string | null
+          paid_at?: string | null
           status?: string
+          storage_path?: string | null
           updated_at?: string
         }
         Update: {
           amount?: number
+          balance?: number | null
+          computed?: Json | null
           created_at?: string
+          deductible_amount?: number
           due_at?: string | null
           id?: string
           invoice_number?: string | null
+          invoice_type?: string
           is_primary?: boolean
           issued_at?: string | null
           lead_id?: string
           notes?: string | null
+          paid_at?: string | null
           status?: string
+          storage_path?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -958,6 +1114,13 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
             referencedColumns: ["id"]
           },
         ]
@@ -1000,6 +1163,13 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_stage_history_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
             referencedColumns: ["id"]
           },
         ]
@@ -1162,13 +1332,19 @@ export type Database = {
         Row: {
           amount: number
           created_at: string
+          eligible_at: string | null
           id: string
+          kind: string
           lead_id: string
           milestone: number
+          net_snapshot: number | null
           notes: string | null
           paid_at: string | null
+          paid_by: string | null
+          payment_reference: string | null
           rep_id: string | null
           status: string
+          tier_rate: number | null
           triggered_at: string
           triggered_by_task: string | null
           updated_at: string
@@ -1177,13 +1353,19 @@ export type Database = {
         Insert: {
           amount?: number
           created_at?: string
+          eligible_at?: string | null
           id?: string
+          kind?: string
           lead_id: string
           milestone: number
+          net_snapshot?: number | null
           notes?: string | null
           paid_at?: string | null
+          paid_by?: string | null
+          payment_reference?: string | null
           rep_id?: string | null
           status?: string
+          tier_rate?: number | null
           triggered_at?: string
           triggered_by_task?: string | null
           updated_at?: string
@@ -1191,13 +1373,19 @@ export type Database = {
         Update: {
           amount?: number
           created_at?: string
+          eligible_at?: string | null
           id?: string
+          kind?: string
           lead_id?: string
           milestone?: number
+          net_snapshot?: number | null
           notes?: string | null
           paid_at?: string | null
+          paid_by?: string | null
+          payment_reference?: string | null
           rep_id?: string | null
           status?: string
+          tier_rate?: number | null
           triggered_at?: string
           triggered_by_task?: string | null
           updated_at?: string
@@ -1208,6 +1396,13 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "milestone_payouts_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
             referencedColumns: ["id"]
           },
         ]
@@ -1241,6 +1436,13 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notes_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
             referencedColumns: ["id"]
           },
         ]
@@ -1283,6 +1485,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "notifications_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "notifications_task_id_fkey"
             columns: ["task_id"]
             isOneToOne: false
@@ -1300,6 +1509,7 @@ export type Database = {
           kind: Database["public"]["Enums"]["payment_kind"]
           lead_id: string
           method: string | null
+          notes: string | null
           received_at: string | null
           reference: string | null
         }
@@ -1312,6 +1522,7 @@ export type Database = {
           kind?: Database["public"]["Enums"]["payment_kind"]
           lead_id: string
           method?: string | null
+          notes?: string | null
           received_at?: string | null
           reference?: string | null
         }
@@ -1323,6 +1534,7 @@ export type Database = {
           kind?: Database["public"]["Enums"]["payment_kind"]
           lead_id?: string
           method?: string | null
+          notes?: string | null
           received_at?: string | null
           reference?: string | null
         }
@@ -1339,6 +1551,13 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
             referencedColumns: ["id"]
           },
         ]
@@ -1437,6 +1656,7 @@ export type Database = {
       production_jobs: {
         Row: {
           coc_emailed_at: string | null
+          coc_issued_at: string | null
           coc_signed_at: string | null
           created_at: string
           crew_name: string | null
@@ -1462,6 +1682,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           coc_emailed_at?: string | null
+          coc_issued_at?: string | null
           coc_signed_at?: string | null
           created_at?: string
           crew_name?: string | null
@@ -1486,6 +1707,7 @@ export type Database = {
         }
         Update: {
           coc_emailed_at?: string | null
+          coc_issued_at?: string | null
           coc_signed_at?: string | null
           created_at?: string
           crew_name?: string | null
@@ -1514,6 +1736,13 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_jobs_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
             referencedColumns: ["id"]
           },
         ]
@@ -1604,6 +1833,66 @@ export type Database = {
         }
         Relationships: []
       }
+      supplement_applications: {
+        Row: {
+          amount: number
+          applied_at: string
+          applied_by: string | null
+          change_order_id: string | null
+          id: string
+          lead_id: string
+          supplement_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          applied_at?: string
+          applied_by?: string | null
+          change_order_id?: string | null
+          id?: string
+          lead_id: string
+          supplement_id: string
+        }
+        Update: {
+          amount?: number
+          applied_at?: string
+          applied_by?: string | null
+          change_order_id?: string | null
+          id?: string
+          lead_id?: string
+          supplement_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplement_applications_change_order_id_fkey"
+            columns: ["change_order_id"]
+            isOneToOne: false
+            referencedRelation: "change_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplement_applications_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplement_applications_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplement_applications_supplement_id_fkey"
+            columns: ["supplement_id"]
+            isOneToOne: true
+            referencedRelation: "supplements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       supplements: {
         Row: {
           adjuster_email: string | null
@@ -1689,6 +1978,13 @@ export type Database = {
             referencedRelation: "leads"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "supplements_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
+            referencedColumns: ["id"]
+          },
         ]
       }
       tasks: {
@@ -1752,6 +2048,43 @@ export type Database = {
             referencedRelation: "leads"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "tasks_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_permissions: {
+        Row: {
+          created_at: string
+          granted_by: string | null
+          permission: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          granted_by?: string | null
+          permission: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          granted_by?: string | null
+          permission?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_permissions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
         ]
       }
       user_roles: {
@@ -1778,7 +2111,108 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      leads_public: {
+        Row: {
+          assigned_rep_id: string | null
+          closed_at: string | null
+          contract_amount: number | null
+          contract_signed_at: string | null
+          created_at: string | null
+          customer_id: string | null
+          id: string | null
+          inspection_date: string | null
+          install_date: string | null
+          lead_number: string | null
+          net_amount: number | null
+          next_follow_up_at: string | null
+          overhead_amount: number | null
+          production_manager_id: string | null
+          property_id: string | null
+          rescission_ends_at: string | null
+          source: Database["public"]["Enums"]["lead_source"] | null
+          stage_id: number | null
+          status: Database["public"]["Enums"]["lead_status"] | null
+          task_code: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_rep_id?: string | null
+          closed_at?: string | null
+          contract_amount?: never
+          contract_signed_at?: string | null
+          created_at?: string | null
+          customer_id?: string | null
+          id?: string | null
+          inspection_date?: string | null
+          install_date?: string | null
+          lead_number?: string | null
+          net_amount?: never
+          next_follow_up_at?: string | null
+          overhead_amount?: never
+          production_manager_id?: string | null
+          property_id?: string | null
+          rescission_ends_at?: string | null
+          source?: Database["public"]["Enums"]["lead_source"] | null
+          stage_id?: number | null
+          status?: Database["public"]["Enums"]["lead_status"] | null
+          task_code?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          assigned_rep_id?: string | null
+          closed_at?: string | null
+          contract_amount?: never
+          contract_signed_at?: string | null
+          created_at?: string | null
+          customer_id?: string | null
+          id?: string | null
+          inspection_date?: string | null
+          install_date?: string | null
+          lead_number?: string | null
+          net_amount?: never
+          next_follow_up_at?: string | null
+          overhead_amount?: never
+          production_manager_id?: string | null
+          property_id?: string | null
+          rescission_ends_at?: string | null
+          source?: Database["public"]["Enums"]["lead_source"] | null
+          stage_id?: number | null
+          status?: Database["public"]["Enums"]["lead_status"] | null
+          task_code?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leads_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "pipeline_stages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_task_code_fkey"
+            columns: ["task_code"]
+            isOneToOne: false
+            referencedRelation: "pipeline_tasks"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
     }
     Functions: {
       advance_lead: {
@@ -1836,16 +2270,111 @@ export type Database = {
         Args: { _contract_amount: number; _lead_id: string }
         Returns: number
       }
+      calc_rescission_end:
+        | {
+            Args: { p_signed: string }
+            Returns: {
+              error: true
+            } & "Could not choose the best candidate function between: public.calc_rescission_end(p_signed => date), public.calc_rescission_end(p_signed => timestamptz). Try renaming the parameters or the function itself in the database so function overloading can be resolved"
+          }
+        | {
+            Args: { p_signed: string }
+            Returns: {
+              error: true
+            } & "Could not choose the best candidate function between: public.calc_rescission_end(p_signed => date), public.calc_rescission_end(p_signed => timestamptz). Try renaming the parameters or the function itself in the database so function overloading can be resolved"
+          }
       can_edit: { Args: Record<PropertyKey, never>; Returns: boolean }
+      can_estimate: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_manage: { Args: Record<PropertyKey, never>; Returns: boolean }
+      can_see_lead: { Args: { _lead_id: string }; Returns: boolean }
       can_view_all_leads: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_view_finance: { Args: Record<PropertyKey, never>; Returns: boolean }
+      cancel_lead: {
+        Args: { p_lead_id: string; p_reason: string }
+        Returns: {
+          assigned_rep_id: string | null
+          closed_at: string | null
+          contract_amount: number | null
+          contract_signed_at: string | null
+          created_at: string
+          created_by: string | null
+          customer_id: string | null
+          estimated_value: number
+          id: string
+          inspection_date: string | null
+          install_date: string | null
+          lead_number: string
+          net_amount: number | null
+          next_follow_up_at: string | null
+          notes: string | null
+          overhead_amount: number | null
+          production_manager_id: string | null
+          property_id: string | null
+          rescission_ends_at: string | null
+          service_agreement_signed_at: string | null
+          source: Database["public"]["Enums"]["lead_source"]
+          source_detail: string | null
+          stage_id: number
+          status: Database["public"]["Enums"]["lead_status"]
+          storm_date: string | null
+          task_code: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "leads"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      clawback_lead_payouts: {
+        Args: { p_lead_id: string; p_reason: string }
+        Returns: undefined
+      }
+      compute_rcv_invoice: { Args: { p_lead_id: string }; Returns: Json }
+      compute_rcv_invoice_internal: {
+        Args: { p_lead_id: string }
+        Returns: Json
+      }
       create_lead: { Args: { payload: Json }; Returns: string }
       delete_crm_record: {
         Args: { p_id: string; p_summary?: string; p_table: string }
         Returns: string
       }
+      generate_primary_invoice: {
+        Args: {
+          p_lead_id: string
+          p_override_amount?: number
+          p_reason?: string
+        }
+        Returns: {
+          amount: number
+          balance: number | null
+          computed: Json | null
+          created_at: string
+          deductible_amount: number
+          due_at: string | null
+          id: string
+          invoice_number: string | null
+          invoice_type: string
+          is_primary: boolean
+          issued_at: string | null
+          lead_id: string
+          notes: string | null
+          paid_at: string | null
+          status: string
+          storage_path: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "invoices"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       get_dashboard_stats: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_data_health: { Args: Record<PropertyKey, never>; Returns: Json }
       get_rep_commission: {
         Args: { rep_id: string }
         Returns: {
@@ -1876,6 +2405,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_production_only: { Args: Record<PropertyKey, never>; Returns: boolean }
       log_activity: {
         Args: {
           p_body?: string
@@ -1896,17 +2426,84 @@ export type Database = {
         }
         Returns: string
       }
+      mark_payout_paid: {
+        Args: { p_id: string; p_reference: string }
+        Returns: {
+          amount: number
+          created_at: string
+          eligible_at: string | null
+          id: string
+          kind: string
+          lead_id: string
+          milestone: number
+          net_snapshot: number | null
+          notes: string | null
+          paid_at: string | null
+          paid_by: string | null
+          payment_reference: string | null
+          rep_id: string | null
+          status: string
+          tier_rate: number | null
+          triggered_at: string
+          triggered_by_task: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "milestone_payouts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       owns_customer: { Args: { _customer_id: string }; Returns: boolean }
       owns_lead: { Args: { _lead_id: string }; Returns: boolean }
       owns_property: { Args: { _property_id: string }; Returns: boolean }
+      purge_test_data: { Args: { p_confirm: string }; Returns: Json }
+      recompute_invoice_balance: {
+        Args: { p_invoice_id: string }
+        Returns: undefined
+      }
+      refresh_lead_payouts: { Args: { p_lead_id: string }; Returns: undefined }
       run_intake_integrity_tests: {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      run_role_harness: { Args: Record<PropertyKey, never>; Returns: Json }
       run_workflow_integrity_tests: {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      storage_lead_id: { Args: { p_name: string }; Returns: string }
+      task_rank: { Args: { p_code: string }; Returns: number }
+      upsert_primary_invoice_internal: {
+        Args: { p_amount: number; p_computed: Json; p_lead_id: string }
+        Returns: {
+          amount: number
+          balance: number | null
+          computed: Json | null
+          created_at: string
+          deductible_amount: number
+          due_at: string | null
+          id: string
+          invoice_number: string | null
+          invoice_type: string
+          is_primary: boolean
+          issued_at: string | null
+          lead_id: string
+          notes: string | null
+          paid_at: string | null
+          status: string
+          storage_path: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "invoices"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      workflow_ensure_invoice: { Args: { p_lead_id: string }; Returns: string }
       workflow_missing_requirements: {
         Args: { p_lead_id: string; p_to_code: string }
         Returns: string[]

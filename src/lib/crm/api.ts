@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { TASK_BY_CODE, type RequiredField, REQUIRED_FIELD_LABELS } from "./workflow";
 import { workflowError } from "./workflow-rpc";
+import { useWorkflowNotice } from "./workflow-notices";
 
 type Tables = Database["public"]["Tables"];
 
@@ -474,7 +475,8 @@ export function missingRequirements(
   const exitGate = fromTask && fromTask.next.includes(toTaskCode) ? (fromTask.required ?? []) : [];
   const fields = Array.from(new Set([...(task?.required ?? []), ...exitGate]));
   if (!fields.length) return [];
-  const present: Record<RequiredField, unknown> = {
+  // Server-only gates (estimate, rescission, COC, invoices) are evaluated by workflow_missing_requirements.
+  const present: Partial<Record<RequiredField, unknown>> = {
     inspection_date: lead.inspection_date,
     inspection_report: hasCompleteInspectionReport,
     carrier: claim?.carrier,
@@ -488,6 +490,7 @@ export function missingRequirements(
     install_date: lead.install_date,
   };
   return fields.filter((f) => {
+    if (!(f in present)) return false;
     const v = present[f];
     if (f === "rcv_amount") return !(Number(v) > 0);
     if (f === "inspection_report") return v !== true;
@@ -532,11 +535,30 @@ export async function applyTransition({ lead, toTaskCode, reason, isOverride }: 
 
 export function useAdvanceLead() {
   const qc = useQueryClient();
+  const notify = useWorkflowNotice();
   return useMutation({
     mutationFn: applyTransition,
     onSuccess: (_data, vars) => {
       const task = TASK_BY_CODE[vars.toTaskCode];
       toast.success(`Moved to ${task?.displayCode ?? task?.code} — ${task?.name}`);
+      qc.invalidateQueries();
+      void notify(vars.lead.id, vars.toTaskCode);
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+}
+
+/** RAR-12: cancel a job/contract from 4.1 onward; voids/claws back payouts in the database. */
+export function useCancelLead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ leadId, reason }: { leadId: string; reason: string }) => {
+      const { data, error } = await supabase.rpc("cancel_lead", { p_lead_id: leadId, p_reason: reason });
+      if (error) throw workflowError(error);
+      return data;
+    },
+    onSuccess: () => {
+      toast.success("Job cancelled");
       qc.invalidateQueries();
     },
     onError: (error: Error) => toast.error(error.message),

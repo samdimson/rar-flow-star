@@ -6,7 +6,8 @@ import { AppShell } from "@/components/app-shell";
 import { EmptyState, SectionCard } from "@/components/crm/primitives";
 import { Button } from "@/components/ui/button";
 import { useAppointments, useLeads } from "@/lib/crm/api";
-import { dateTime, isoDate, titleCase } from "@/lib/crm/format";
+import { dateTime, titleCase } from "@/lib/crm/format";
+import { toCentralDate } from "@/lib/crm/tz";
 import { cn } from "@/lib/utils";
 import { LeadIdentityHeader } from "@/components/crm/lead-identity-header";
 
@@ -40,11 +41,13 @@ function CalendarPage() {
   const first = new Date(year, month, 1);
   const start = new Date(year, month, 1 - first.getDay());
   const cells = Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
-  const todayKey = isoDate(new Date());
+  const todayKey = toCentralDate();
+  const cellKey = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
   const byDay = new Map<string, typeof appointments>();
   for (const a of appointments) {
-    const key = a.starts_at.slice(0, 10);
+    const key = toCentralDate(a.starts_at);
     byDay.set(key, [...(byDay.get(key) ?? []), a]);
   }
 
@@ -81,7 +84,7 @@ function CalendarPage() {
           </div>
           <div className="grid grid-cols-7 gap-1">
             {cells.map((d) => {
-              const key = isoDate(d);
+              const key = cellKey(d);
               const events = byDay.get(key) ?? [];
               return (
                 <div

@@ -25,7 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/use-auth";
 import { useAdvanceLead, useLeads, type LeadWithRelations } from "@/lib/crm/api";
 import { currency, shortDate } from "@/lib/crm/format";
-import { STAGES, TASK_BY_CODE, tasksForStage } from "@/lib/crm/workflow";
+import { displayCode, STAGES, TASK_BY_CODE, tasksForStage } from "@/lib/crm/workflow";
 import { cn } from "@/lib/utils";
 import { LeadIdentityHeader } from "@/components/crm/lead-identity-header";
 
@@ -93,7 +93,7 @@ function PipelinePage() {
     const isValid = current?.next?.includes(target) ?? false;
     if (!isValid) {
       if (!canManage) {
-        toast.error(`Not a valid next step from ${lead.task_code}. Use Advance stage to follow the workflow.`);
+        toast.error(`Not a valid next step from ${displayCode(lead.task_code)}. Use Advance stage to follow the workflow.`);
         return;
       }
       setOverrideReason("");
@@ -193,7 +193,7 @@ function PipelinePage() {
             </DialogTitle>
             <DialogDescription>
               {pendingOverride
-                ? `${pendingOverride.toTaskCode} is not a valid next step from ${pendingOverride.lead.task_code}. Give a reason to record this override.`
+                ? `${displayCode(pendingOverride.toTaskCode)} is not a valid next step from ${displayCode(pendingOverride.lead.task_code)}. Give a reason to record this override.`
                 : null}
             </DialogDescription>
           </DialogHeader>

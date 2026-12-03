@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { assertCanEditLead } from "./authz.server";
 import { buildCocPdf, buildEmailBody, COMPANY_EMAIL, sendCocEmail, toBase64 } from "./coc.server";
+import { dataUrlToBytes } from "./service-agreement.server";
 import { laborLabel } from "./labor";
 import { canIssueCoc, roofTypeLabel } from "./workflow";
 
@@ -9,10 +11,11 @@ const isEmail = (value: unknown): value is string =>
   typeof value === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
 export async function runIssueCoc(
-  input: { leadId: string; origin: string },
+  input: { leadId: string; origin: string; homeownerSignature?: string | null | undefined },
   authed: any,
   userId: string | null,
 ) {
+  await assertCanEditLead(authed, input.leadId);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const db: any = supabaseAdmin;
   const leadId = input.leadId;
@@ -53,15 +56,18 @@ export async function runIssueCoc(
       : Promise.resolve({ data: null }),
   ]);
 
-  const cocSignedAt: string = job?.coc_signed_at ?? new Date().toISOString();
+  // Issuing and homeowner signing are separate facts (RAR-36).
+  const cocIssuedAt: string = job?.coc_issued_at ?? new Date().toISOString();
+  const signed = Boolean(input.homeownerSignature);
+  const cocSignedAt: string | null = signed ? new Date().toISOString().slice(0, 10) : (job?.coc_signed_at ?? null);
 
   let jobId: string | null = job?.id ?? null;
   if (jobId) {
-    await db.from("production_jobs").update({ coc_signed_at: cocSignedAt }).eq("id", jobId);
+    await db.from("production_jobs").update({ coc_issued_at: cocIssuedAt, coc_signed_at: cocSignedAt }).eq("id", jobId);
   } else {
     const { data: created, error } = await db
       .from("production_jobs")
-      .insert({ lead_id: leadId, coc_signed_at: cocSignedAt })
+      .insert({ lead_id: leadId, coc_issued_at: cocIssuedAt, coc_signed_at: cocSignedAt })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
@@ -96,10 +102,12 @@ export async function runIssueCoc(
     contractSignedAt: lead.contract_signed_at ?? null,
     walkthroughAt: job?.walkthrough_at ?? null,
     completedAt: job?.qc_passed_at ?? job?.install_date ?? null,
-    cocSignedAt,
+    cocSignedAt: cocIssuedAt,
     logoBytes,
   });
 
+  const lastName = lead.customer?.last_name ?? "Homeowner";
+  const cocFileName = `Certificate of Completion — ${lastName}.pdf`;
   const storagePath = `leads/${leadId}/coc.pdf`;
   const { error: uploadError } = await db.storage
     .from(BUCKET)
@@ -119,29 +127,41 @@ export async function runIssueCoc(
       lead_id: leadId,
       customer_id: lead.customer_id ?? null,
       category: "coc",
-      file_name: "Notice of Completion.pdf",
+      file_name: cocFileName,
       storage_path: storagePath,
       mime_type: "application/pdf",
       file_size: pdfBytes.length,
-      caption: "Notice of Completion",
+      caption: "Certificate of Completion",
       uploaded_by: userId,
       uploaded_at: nowIso,
     });
   } else {
     await db
       .from("documents")
-      .update({ customer_id: lead.customer_id ?? null, category: "coc", uploaded_at: nowIso })
+      .update({ customer_id: lead.customer_id ?? null, category: "coc", file_name: cocFileName, uploaded_at: nowIso })
       .eq("id", existingDoc.id);
   }
 
-  const lastName = lead.customer?.last_name ?? "Homeowner";
-  const subject = `Notice of Completion — ${lastName} Residence | ${lead.lead_number}`;
+  if (signed && input.homeownerSignature) {
+    const sigPath = `leads/${leadId}/coc-homeowner-signature.png`;
+    const { error: sigError } = await db.storage
+      .from(BUCKET)
+      .upload(sigPath, dataUrlToBytes(input.homeownerSignature), { contentType: "image/png", upsert: true });
+    if (!sigError) {
+      const { data: sigDoc } = await db.from("documents").select("id").eq("storage_path", sigPath).maybeSingle();
+      if (!sigDoc) {
+        await db.from("documents").insert({ lead_id: leadId, customer_id: lead.customer_id ?? null, category: "coc", file_name: `COC homeowner signature — ${lastName}.png`, storage_path: sigPath, mime_type: "image/png", caption: "Homeowner signature on Certificate of Completion", uploaded_by: userId, uploaded_at: nowIso });
+      }
+    }
+  }
+
+  const subject = `Certificate of Completion — ${lastName} Residence | ${lead.lead_number}`;
   const text = buildEmailBody({ propertyAddress, rep: rep ?? null });
   const pdfBase64 = toBase64(pdfBytes);
 
   const recipients = Array.from(
     new Set(
-      [lead.customer?.email, claim?.adjuster_email, COMPANY_EMAIL, claim?.carrier]
+      [lead.customer?.email, claim?.adjuster_email, COMPANY_EMAIL]
         .filter(isEmail)
         .map((email) => email.trim().toLowerCase()),
     ),
@@ -150,7 +170,7 @@ export async function runIssueCoc(
   let sent = 0;
   const failures: string[] = [];
   for (const to of recipients) {
-    const result = await sendCocEmail({ to, subject, text, pdfBase64 });
+    const result = await sendCocEmail({ to: [to], subject, text, pdfBase64, fileName: cocFileName, leadId, sentBy: userId });
     if (result.ok) {
       sent += 1;
       await db.from("activities").insert({
@@ -167,8 +187,8 @@ export async function runIssueCoc(
 
   await db
     .from("production_jobs")
-    .update({ coc_emailed_at: sent > 0 ? new Date().toISOString() : null, coc_signed_at: cocSignedAt })
+    .update({ coc_emailed_at: job?.coc_emailed_at ?? (sent > 0 ? new Date().toISOString() : null) })
     .eq("id", jobId);
 
-  return { cocSignedAt, storagePath, sent, recipients, failures };
+  return { cocIssuedAt, cocSignedAt, storagePath, sent, recipients, failures };
 }

@@ -33,7 +33,13 @@ export type RequiredField =
   | "contract_signed_at"
   | "contract_amount"
   | "production_manager_id"
-  | "install_date";
+  | "install_date"
+  | "internal_estimate"
+  | "rescission_cleared"
+  | "coc_issued"
+  | "invoice_issued"
+  | "invoice_paid"
+  | "depreciation_released";
 
 export const REQUIRED_FIELD_LABELS: Record<RequiredField, string> = {
   inspection_date: "Inspection date",
@@ -47,6 +53,12 @@ export const REQUIRED_FIELD_LABELS: Record<RequiredField, string> = {
   contract_amount: "Contract amount",
   production_manager_id: "Production manager",
   install_date: "Install date",
+  internal_estimate: "Internal estimate with line items",
+  rescission_cleared: "Rescission period cleared (3 business days after signing)",
+  coc_issued: "Certificate of Completion issued",
+  invoice_issued: "Invoice ready (RCV or contract amount on file)",
+  invoice_paid: "Primary invoice paid in full (or manager write-off)",
+  depreciation_released: "Depreciation payment recorded or release date set",
 };
 
 /** Which lead-detail tab hosts the input for each required field. */
@@ -62,12 +74,20 @@ export const REQUIRED_FIELD_TAB: Record<RequiredField, string> = {
   contract_amount: "overview",
   production_manager_id: "overview",
   install_date: "overview",
+  internal_estimate: "overview",
+  rescission_cleared: "overview",
+  coc_issued: "production",
+  invoice_issued: "invoices",
+  invoice_paid: "invoices",
+  depreciation_released: "insurance",
 };
 
 export const TAB_LABELS: Record<string, string> = {
   overview: "Overview",
   insurance: "Insurance",
   inspection: "Conduct Inspection",
+  production: "Production",
+  invoices: "Invoices",
 };
 
 export type FollowUp = {
@@ -235,7 +255,10 @@ export const WORKFLOW_TASKS: WorkflowTask[] = [
     name: "Estimate in Progress",
     description: "Building Xactimate estimate from measurements",
     next: ["4.2", "5.1"],
-    followUps: [{ title: "Complete and review estimate", dueInDays: 3, kind: "estimate" }],
+    followUps: [
+      { title: "Complete and review estimate", dueInDays: 3, kind: "estimate" },
+      { title: "Internal estimate needed", dueInDays: 2, kind: "estimate", priority: "high", assigneeRole: "owner_manager" },
+    ],
   },
   {
     code: "4.2",
@@ -251,7 +274,7 @@ export const WORKFLOW_TASKS: WorkflowTask[] = [
     name: "Contract Signed — Sold",
     description: "Homeowner signed contract and Direction to Pay",
     next: ["5.2"],
-    required: ["contract_signed_at", "contract_amount"],
+    required: ["contract_signed_at", "contract_amount", "internal_estimate"],
     ensure: ["contract"],
     startsRescission: true,
     followUps: [{ title: "Confirm rescission period cleared", dueInDays: 3, kind: "rescission", priority: "high" }],
@@ -271,7 +294,7 @@ export const WORKFLOW_TASKS: WorkflowTask[] = [
     name: "Job Created",
     description: "Rescission cleared; job record created; production manager assigned",
     next: ["5.4"],
-    required: ["production_manager_id"],
+    required: ["production_manager_id", "rescission_cleared"],
     ensure: ["production_job"],
     followUps: [{ title: "Submit permit application", dueInDays: 2, kind: "permit", priority: "high" }],
   },
@@ -351,6 +374,7 @@ export const WORKFLOW_TASKS: WorkflowTask[] = [
     name: "Awaiting Depreciation Release",
     description: "COC and invoice submitted to carrier; weekly follow-up",
     next: ["7.2"],
+    required: ["coc_issued", "invoice_issued"],
     ensure: ["invoice"],
     followUps: [{ title: "Weekly depreciation release follow-up", dueInDays: 7, kind: "depreciation", priority: "high" }],
   },
@@ -360,6 +384,7 @@ export const WORKFLOW_TASKS: WorkflowTask[] = [
     name: "Invoiced / Paid in Full",
     description: "Deductible and depreciation collected; job costing reconciled",
     next: ["7.3"],
+    required: ["depreciation_released"],
     ensure: ["invoice"],
     followUps: [{ title: "Reconcile job costing", dueInDays: 3, kind: "finance" }],
   },
@@ -371,6 +396,7 @@ export const WORKFLOW_TASKS: WorkflowTask[] = [
     next: ["8.1"],
     terminal: false,
     closesDeal: true,
+    required: ["invoice_paid"],
     setStatus: "won",
     followUps: [{ title: "Register manufacturer warranty", dueInDays: 3, kind: "warranty" }],
   },
@@ -442,6 +468,12 @@ export function workflowCatalog() {
       date_source: task.appointment.dateField,
     } : null,
   }));
+}
+
+/** Code shown to people for a workflow task (e.g. 1.3 is shown as 2.0). Use everywhere a code is displayed. */
+export function displayCode(code: string | null | undefined): string {
+  if (!code) return "—";
+  return TASK_BY_CODE[code]?.displayCode ?? code;
 }
 
 export function tasksForStage(stageId: StageId) {
@@ -519,7 +551,6 @@ export const DOCUMENT_CATEGORIES: { value: DocumentCategory; label: string }[] =
   { value: "direction_to_pay", label: "Direction to Pay" },
   { value: "permit", label: "Permit" },
   { value: "invoice", label: "Invoice" },
-  { value: "certificate_of_completion", label: "Certificate of Completion" },
   { value: "coc", label: "Certificate of Completion" },
   { value: "warranty", label: "Warranty" },
   { value: "other", label: "Other" },

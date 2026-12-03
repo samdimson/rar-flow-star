@@ -33,15 +33,17 @@ export type RepCommission = {
 };
 
 export const MILESTONE_LABELS: Record<number, string> = {
-  1: "Milestone 1 — $500 advance (task 5.2 — rescission period clears)",
-  2: "Milestone 2 — 50% of commission (task 3.4 → 4.1 — insurance claim approved by carrier)",
-  3: "Milestone 3 — remaining 50% less $500 (task 6.5 — job complete, COC signed)",
+  0: "Adjustment",
+  1: "Milestone 1 — $500 advance (task 5.2; payable after the rescission period)",
+  2: "Milestone 2 — 50% of commission (task 4.1 with RCV, or 5.1 for retail)",
+  3: "Milestone 3 — remaining commission, never below $0 (task 6.5)",
 };
 
 export const PAYOUT_STATUS_CLASSES: Record<string, string> = {
   pending: "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200",
   paid: "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200",
   clawback: "bg-red-100 text-red-900 dark:bg-red-500/20 dark:text-red-200",
+  void: "bg-muted text-muted-foreground line-through",
 };
 
 export function useCommissionTiers() {
@@ -126,7 +128,7 @@ export function useJobsCommissionDetail(opts: { repId: string | null; allReps: b
       let query = supabase
         .from("milestone_payouts")
         .select(
-          "milestone, amount, status, triggered_at, paid_at, rep_id, lead_id, " +
+          "milestone, kind, amount, status, triggered_at, paid_at, rep_id, lead_id, tier_rate, net_snapshot, " +
             "lead:leads!lead_id(id, lead_number, task_code, net_amount, contract_amount, " +
             "customer:customers!customer_id(first_name, last_name), " +
             "property:properties!property_id(address_line1, city, state, postal_code))",
@@ -138,10 +140,13 @@ export function useJobsCommissionDetail(opts: { repId: string | null; allReps: b
 
       const rows = (data ?? []) as unknown as Array<{
         milestone: number;
+        kind: string;
         amount: number;
         status: string;
         triggered_at: string;
         paid_at: string | null;
+        tier_rate: number | null;
+        net_snapshot: number | null;
         rep_id: string | null;
         lead_id: string;
         lead: {
@@ -171,7 +176,8 @@ export function useJobsCommissionDetail(opts: { repId: string | null; allReps: b
         if (!lead) continue;
         let job = byLead.get(r.lead_id);
         if (!job) {
-          const tierRate = r.rep_id ? (rateMap.get(r.rep_id) ?? 0) : 0;
+          // Stored per-row tier rate is authoritative (RAR-30); the live rate is only a fallback.
+          const tierRate = r.tier_rate != null ? Number(r.tier_rate) : r.rep_id ? (rateMap.get(r.rep_id) ?? 0) : 0;
           const netAmount = Number(lead.net_amount ?? 0);
           job = {
             leadId: lead.id,
@@ -190,6 +196,10 @@ export function useJobsCommissionDetail(opts: { repId: string | null; allReps: b
             latestTriggeredAt: r.triggered_at,
           };
           byLead.set(r.lead_id, job);
+        }
+        if (r.kind === "clawback") {
+          if (r.status !== "void") job.totalPaid += Number(r.amount ?? 0);
+          continue;
         }
         job.milestones[r.milestone] = {
           milestone: r.milestone,
@@ -210,12 +220,12 @@ export function useJobsCommissionDetail(opts: { repId: string | null; allReps: b
 export function useMarkPayoutPaid() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase
-        .from("milestone_payouts")
-        .update({ status: "paid", paid_at: new Date().toISOString() })
-        .eq("id", id);
-      if (error) throw error;
+    mutationFn: async (input: string | { id: string; reference?: string }) => {
+      const id = typeof input === "string" ? input : input.id;
+      const reference = typeof input === "string" ? "" : (input.reference ?? "");
+      // RAR-20/RAR-11: server checks role, eligibility date, status and cancelled leads, and audits.
+      const { error } = await supabase.rpc("mark_payout_paid", { p_id: id, p_reference: reference });
+      if (error) throw new Error(error.message);
     },
     onSuccess: () => {
       toast.success("Milestone marked paid");
@@ -390,4 +400,32 @@ export function useCompanyCommissionSummary(
       return { overview: { ...overviewBase, companyNetRetained }, leaderboard };
     },
   });
+}
+
+/** Payroll export (RAR-20): payouts whose payable date or paid date falls in [from, to]. */
+export async function exportPayoutsCsv(from: string, to: string) {
+  const { data, error } = await supabase
+    .from("milestone_payouts")
+    .select("id, milestone, kind, amount, status, tier_rate, net_snapshot, eligible_at, paid_at, payment_reference, rep_id, lead:leads!lead_id(lead_number)")
+    .gte("eligible_at", `${from}T00:00:00-06:00`)
+    .lte("eligible_at", `${to}T23:59:59-06:00`)
+    .order("eligible_at");
+  if (error) throw error;
+  const { data: people } = await supabase.from("profiles").select("id, full_name, email");
+  const byId = new Map((people ?? []).map((p) => [p.id, p]));
+  const header = ["Lead", "Rep", "Rep email", "Milestone", "Kind", "Amount", "Status", "Tier rate", "Net used", "Payable from", "Paid at", "Reference"];
+  const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = (data ?? []).map((r) => {
+    const row = r as unknown as Record<string, unknown> & { lead?: { lead_number?: string } | null };
+    const rep = byId.get(String(row["rep_id"] ?? ""));
+    return [row.lead?.lead_number, rep?.full_name, rep?.email, row["milestone"], row["kind"], row["amount"], row["status"], row["tier_rate"], row["net_snapshot"], row["eligible_at"], row["paid_at"], row["payment_reference"]].map(esc).join(",");
+  });
+  const blob = new Blob([[header.map(esc).join(","), ...rows].join("\n")], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `payouts-${from}-to-${to}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  return rows.length;
 }
