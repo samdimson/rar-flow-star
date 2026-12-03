@@ -192,6 +192,7 @@ async function seedLead(
     storm_date: spec.storm_date ?? null,
     inspection_date: spec.inspection_days !== undefined ? dateOnly(spec.inspection_days) : null,
     next_follow_up_at: spec.next_follow_up_days !== undefined ? iso(spec.next_follow_up_days) : null,
+    test_seed_tag: "seeder",
   });
   report.leads_created += 1;
 

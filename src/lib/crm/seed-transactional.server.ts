@@ -109,7 +109,7 @@ export async function runTransactionalSeed(authed: any, me: string): Promise<Tra
         },
       });
       if (error || !leadId) throw new Error(`create_lead: ${error?.message}`);
-      await authed.from("leads").update({ lead_number: number }).eq("id", leadId);
+      await authed.from("leads").update({ lead_number: number, test_seed_tag: "seeder" }).eq("id", leadId);
       report.created.push(number);
       const path = spec.retail ? RETAIL_PATH : PATH;
       for (let i = 1; i < path.length && path[i - 1] !== spec.target; i += 1) {

@@ -1202,6 +1202,7 @@ export type Database = {
           status: Database["public"]["Enums"]["lead_status"]
           storm_date: string | null
           task_code: string
+          test_seed_tag: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -1232,6 +1233,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["lead_status"]
           storm_date?: string | null
           task_code?: string
+          test_seed_tag?: string | null
           updated_at?: string
         }
         Update: {
@@ -1261,6 +1263,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["lead_status"]
           storm_date?: string | null
           task_code?: string
+          test_seed_tag?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -2249,6 +2252,7 @@ export type Database = {
           status: Database["public"]["Enums"]["lead_status"]
           storm_date: string | null
           task_code: string
+          test_seed_tag: string | null
           updated_at: string
         }
         SetofOptions: {
@@ -2318,6 +2322,7 @@ export type Database = {
           status: Database["public"]["Enums"]["lead_status"]
           storm_date: string | null
           task_code: string
+          test_seed_tag: string | null
           updated_at: string
         }
         SetofOptions: {
@@ -2459,6 +2464,10 @@ export type Database = {
       owns_lead: { Args: { _lead_id: string }; Returns: boolean }
       owns_property: { Args: { _property_id: string }; Returns: boolean }
       purge_test_data: { Args: { p_confirm: string }; Returns: Json }
+      purge_test_data_dry_run: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       recompute_invoice_balance: {
         Args: { p_invoice_id: string }
         Returns: undefined
