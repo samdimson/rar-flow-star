@@ -16,6 +16,7 @@
 
 ## Remaining-issues brief v2 (batches R0–R4, stop after each)
 - [x] R0 — read-only evidence report (/mnt/documents/RAR-Flow-R0-Evidence-Report.md)
-- [ ] Sam creates mailbox texting@riseaboveroofingok.com; then invite six tagged test users (texting+<role>@…) and Sam sets passwords
+- [x] Six test users invited (admin+admin/owner/rep/pm/office/viewer@riseaboveroofingok.com)
+- [ ] Sam sets the six test passwords from the invite emails
 - [ ] R1 Critical — waits on Sam's R0 review
 - [ ] R2 Money · R3 Access/workflow · R4 Email/data/polish
