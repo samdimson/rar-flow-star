@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { inviteUser } from "@/lib/crm/users.functions";
+import { TestAccountsCard } from "@/components/crm/test-accounts-card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
@@ -163,6 +164,8 @@ function SettingsPage() {
               ))}
             </ul>
           </SectionCard>
+
+          <TestAccountsCard />
 
           <SectionCard title="Invite a team member">
             <div className="grid gap-3 sm:grid-cols-[1fr_1fr_14rem_auto] sm:items-end">

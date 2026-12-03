@@ -21,3 +21,5 @@
 - Test data is created only through `advance_lead`/`create_lead` (transactional seeder); `purge_test_data` runs only on Sam's explicit "purge test data now".
 - PL/pgSQL functions must not declare variables named like columns they query (e.g. `kind`); ambiguity errors break transitions at runtime only.
 - Private files open only via `getFileUrl` (`src/lib/crm/files.functions.ts`, hook `useFileUrl`): lead-access check, then a 120 s signed URL; never authenticated object URLs or `download()` in the client, and uploads use `cacheControl: "0"`, so the storage CDN cannot serve one user's cached file to another.
+- Test-account passwords are set only by Admins via `setTestUserPassword` and only for `app_metadata.test_user=true` accounts (audited, never logged); this lets QA sign in without email delivery or publishing.
+- Invite links use `app_settings` key `site` (`{url}`) when set, else the caller's origin, so invites can point at the live address instead of the editor preview.

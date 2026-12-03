@@ -18,3 +18,20 @@ export const inviteUser = createServerFn({ method: "POST" })
     const { runInviteUser } = await import("./users.server");
     return runInviteUser(data, context.supabase);
   });
+
+export const setTestUserPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ userId: z.string().uuid(), password: z.string().min(12).max(128) }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { runSetTestUserPassword } = await import("./users.server");
+    return runSetTestUserPassword(data, context.supabase, context.userId);
+  });
+
+export const listTestUsers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { runListTestUsers } = await import("./users.server");
+    return runListTestUsers(context.supabase, context.userId);
+  });
