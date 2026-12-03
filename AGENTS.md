@@ -20,3 +20,4 @@
 - New sign-ups get a profile only; roles come from manager invites in `user_roles`, so self sign-up cannot grant access.
 - Test data is created only through `advance_lead`/`create_lead` (transactional seeder); `purge_test_data` runs only on Sam's explicit "purge test data now".
 - PL/pgSQL functions must not declare variables named like columns they query (e.g. `kind`); ambiguity errors break transitions at runtime only.
+- Private files open only via `getFileUrl` (`src/lib/crm/files.functions.ts`, hook `useFileUrl`): lead-access check, then a 120 s signed URL; never authenticated object URLs or `download()` in the client, and uploads use `cacheControl: "0"`, so the storage CDN cannot serve one user's cached file to another.

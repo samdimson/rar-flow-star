@@ -91,7 +91,7 @@ export async function runGenerateRcvInvoice(input: RcvInvoiceInput, authed: any,
   const storagePath = `leads/${input.leadId}/invoices/${invoice.invoice_number}.pdf`;
   const { error: uploadError } = await db.storage
     .from(BUCKET)
-    .upload(storagePath, pdfBytes, { contentType: "application/pdf", upsert: true });
+    .upload(storagePath, pdfBytes, { contentType: "application/pdf", upsert: true, cacheControl: "0" });
   if (uploadError) throw new Error(uploadError.message);
   await db.from("invoices").update({ storage_path: storagePath, issued_at: input.invoiceDate }).eq("id", invoice.id);
 

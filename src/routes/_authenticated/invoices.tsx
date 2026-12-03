@@ -1,3 +1,4 @@
+import { useFileUrl } from "@/hooks/use-open-file";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Banknote, ChevronDown, ChevronUp, FileText, Pencil } from "lucide-react";
 import { toast } from "sonner";
@@ -77,13 +78,9 @@ function InvoicesPage() {
         (invoice.invoice_number ? d.file_name?.includes(invoice.invoice_number) : true),
     );
 
-  const openPdf = async (doc: DocumentRow) => {
-    const { data, error } = await supabase.storage.from("crm-files").createSignedUrl(doc.storage_path, 300);
-    if (error || !data) {
-      toast.error("Could not open PDF");
-      return;
-    }
-    window.open(data.signedUrl, "_blank", "noopener");
+  const fileUrl = useFileUrl();
+  const openPdf = (doc: DocumentRow) => {
+    void fileUrl.open(doc.storage_path);
   };
 
   const outstandingInvoices = invoices.filter((i) => i.status !== "paid");

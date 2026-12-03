@@ -39,7 +39,7 @@ async function fillBefore(authed: any, admin: any, leadId: string, next: string,
     case "3.4": {
       ok(await authed.from("insurance_claims").update({ rcv_amount: 24000, acv_amount: 17000, deductible: 1500, depreciation_recoverable: 5500, depreciation_non_recoverable: 0, depreciation_amount: 5500 }).eq("lead_id", leadId));
       const path = `leads/${leadId}/scope/seed-scope.pdf`;
-      const up = await admin.storage.from("crm-files").upload(path, tinyPdf, { contentType: "application/pdf", upsert: true });
+      const up = await admin.storage.from("crm-files").upload(path, tinyPdf, { contentType: "application/pdf", upsert: true, cacheControl: "0" });
       if (up.error) throw new Error(`3.4 scope upload: ${up.error.message}`);
       ok(await authed.from("documents").insert({ lead_id: leadId, category: "insurance_scope", file_name: "Seed scope.pdf", storage_path: path, mime_type: "application/pdf", uploaded_by: me }));
       break;

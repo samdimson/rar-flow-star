@@ -1,3 +1,4 @@
+import { useFileUrl } from "@/hooks/use-open-file";
 import { useState } from "react";
 import { Download, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -29,7 +30,7 @@ export function DocumentsPanel({ leadId }: { leadId: string }) {
     setBusy(true);
     try {
       const path = `${leadId}/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "_")}`;
-      const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, file);
+      const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, file, { cacheControl: "0" });
       if (upErr) throw upErr;
       const { error } = await supabase.from("documents").insert({
         lead_id: leadId,
@@ -58,13 +59,9 @@ export function DocumentsPanel({ leadId }: { leadId: string }) {
     }
   };
 
-  const open = async (doc: DocumentRow) => {
-    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(doc.storage_path, 300);
-    if (error || !data) {
-      toast.error("Could not open file");
-      return;
-    }
-    window.open(data.signedUrl, "_blank", "noopener");
+  const fileUrl = useFileUrl();
+  const open = (doc: DocumentRow) => {
+    void fileUrl.open(doc.storage_path);
   };
 
   const remove = async (doc: DocumentRow) => {

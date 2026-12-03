@@ -1,3 +1,4 @@
+import { useFileUrl } from "@/hooks/use-open-file";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ChevronDown, FileSignature, FileText } from "lucide-react";
@@ -239,15 +240,9 @@ function ContractsPage() {
   const docFor = (leadId: string | null, type: string) =>
     documents.find((d) => d.lead_id === leadId && d.category === type) ?? null;
 
+  const fileUrl = useFileUrl();
   const openDoc = (doc: DocumentRow) => {
-    void (async () => {
-      const { data, error } = await supabase.storage.from("crm-files").createSignedUrl(doc.storage_path, 300);
-      if (error || !data) {
-        toast.error("Could not open file");
-        return;
-      }
-      window.open(data.signedUrl, "_blank", "noopener");
-    })();
+    void fileUrl.open(doc.storage_path);
   };
 
   return (

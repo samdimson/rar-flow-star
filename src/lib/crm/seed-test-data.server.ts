@@ -499,7 +499,7 @@ export async function seedTestInspection(leadId: string): Promise<SeedInspection
     const path = `leads/${leadId}/inspection-test/${stamp}-photo-${i}.jpg`;
     const { error: upErr } = await supabaseAdmin.storage
       .from("crm-files")
-      .upload(path, bytes, { contentType: "image/jpeg", upsert: true });
+      .upload(path, bytes, { contentType: "image/jpeg", upsert: true, cacheControl: "0" });
     if (upErr) throw new Error(`storage: ${upErr.message}`);
     docs.push({
       lead_id: leadId,

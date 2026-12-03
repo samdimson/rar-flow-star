@@ -111,7 +111,7 @@ export async function runIssueCoc(
   const storagePath = `leads/${leadId}/coc.pdf`;
   const { error: uploadError } = await db.storage
     .from(BUCKET)
-    .upload(storagePath, pdfBytes, { contentType: "application/pdf", upsert: true });
+    .upload(storagePath, pdfBytes, { contentType: "application/pdf", upsert: true, cacheControl: "0" });
   if (uploadError) throw new Error(uploadError.message);
 
   const { data: existingDoc } = await db
@@ -146,7 +146,7 @@ export async function runIssueCoc(
     const sigPath = `leads/${leadId}/coc-homeowner-signature.png`;
     const { error: sigError } = await db.storage
       .from(BUCKET)
-      .upload(sigPath, dataUrlToBytes(input.homeownerSignature), { contentType: "image/png", upsert: true });
+      .upload(sigPath, dataUrlToBytes(input.homeownerSignature), { contentType: "image/png", upsert: true, cacheControl: "0" });
     if (!sigError) {
       const { data: sigDoc } = await db.from("documents").select("id").eq("storage_path", sigPath).maybeSingle();
       if (!sigDoc) {

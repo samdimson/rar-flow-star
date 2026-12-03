@@ -304,7 +304,7 @@ function ReportDialog({
       const rid = await ensureReport();
       for (const file of files) {
         const path = `${lead.id}/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "_")}`;
-        const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, file);
+        const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, file, { cacheControl: "0" });
         if (upErr) throw upErr;
         const { error } = await supabase.from("documents").insert({
           lead_id: lead.id,

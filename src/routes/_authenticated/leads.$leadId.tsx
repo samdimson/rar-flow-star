@@ -1,3 +1,4 @@
+import { useFileUrl } from "@/hooks/use-open-file";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -257,6 +258,7 @@ function LeadDetail() {
   const [activeTab, setActiveTab] = useState("overview");
   const sendEmail = useServerFn(sendAppointmentEmail);
   const queryClient = useQueryClient();
+  const fileUrl = useFileUrl();
 
   const syncAdjusterMeeting = async (row?: Record<string, unknown> | null) => {
     const startsAt = row?.["adjuster_meeting_at"] as string | null | undefined;
@@ -1213,16 +1215,7 @@ function LeadDetail() {
                                 variant="ghost"
                                 size="sm"
                                 className="h-8 px-2 text-orange-500 hover:text-orange-600"
-                                onClick={async () => {
-                                  const { data, error } = await supabase.storage
-                                    .from("crm-files")
-                                    .createSignedUrl(doc.storage_path, 300);
-                                  if (error || !data) {
-                                    toast.error("Could not open PDF");
-                                    return;
-                                  }
-                                  window.open(data.signedUrl, "_blank");
-                                }}
+                                onClick={() => void fileUrl.open(doc.storage_path)}
                                 aria-label={`Open PDF for invoice ${i.invoice_number || ""}`}
                               >
                                 <FileText className="size-4" />

@@ -87,7 +87,7 @@ export async function runSignRoofingContract(
   const storagePath = `leads/${leadId}/roofing-contract.pdf`;
   const { error: uploadError } = await db.storage
     .from(BUCKET)
-    .upload(storagePath, pdfBytes, { contentType: "application/pdf", upsert: true });
+    .upload(storagePath, pdfBytes, { contentType: "application/pdf", upsert: true, cacheControl: "0" });
   if (uploadError) throw new Error(`Could not store the PDF: ${uploadError.message}`);
 
   const { data: existingDoc } = await db
