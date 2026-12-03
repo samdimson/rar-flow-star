@@ -208,6 +208,8 @@ export const Route = createFileRoute("/_authenticated/leads/$leadId")({
       },
       { property: "og:title", content: "Lead detail — Rise Above Roofing Oklahoma CRM" },
       { property: "og:description", content: "Complete roofing lead and job record." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),

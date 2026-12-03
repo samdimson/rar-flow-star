@@ -918,6 +918,7 @@ export type Database = {
           due_at: string | null
           id: string
           invoice_number: string | null
+          is_primary: boolean
           issued_at: string | null
           lead_id: string
           notes: string | null
@@ -931,6 +932,7 @@ export type Database = {
           due_at?: string | null
           id?: string
           invoice_number?: string | null
+          is_primary?: boolean
           issued_at?: string | null
           lead_id: string
           notes?: string | null
@@ -943,6 +945,7 @@ export type Database = {
           due_at?: string | null
           id?: string
           invoice_number?: string | null
+          is_primary?: boolean
           issued_at?: string | null
           lead_id?: string
           notes?: string | null
@@ -1361,32 +1364,65 @@ export type Database = {
       }
       pipeline_tasks: {
         Row: {
+          appointment: Json | null
+          closes_deal: boolean
           code: string
           description: string
+          display_code: string | null
+          display_stage_id: number | null
+          ensure_kinds: string[]
+          followups: NonNullable<Json>
+          hidden: boolean
           is_terminal: boolean
           name: string
+          next_codes: string[]
           required_fields: string[]
+          set_status: Database["public"]["Enums"]["lead_status"] | null
           sort_order: number
           stage_id: number
+          starts_rescission: boolean
+          terminal: boolean
         }
         ComputedFields: never
         Insert: {
+          appointment?: Json | null
+          closes_deal?: boolean
           code: string
           description: string
+          display_code?: string | null
+          display_stage_id?: number | null
+          ensure_kinds?: string[]
+          followups?: NonNullable<Json>
+          hidden?: boolean
           is_terminal?: boolean
           name: string
+          next_codes?: string[]
           required_fields?: string[]
+          set_status?: Database["public"]["Enums"]["lead_status"] | null
           sort_order: number
           stage_id: number
+          starts_rescission?: boolean
+          terminal?: boolean
         }
         Update: {
+          appointment?: Json | null
+          closes_deal?: boolean
           code?: string
           description?: string
+          display_code?: string | null
+          display_stage_id?: number | null
+          ensure_kinds?: string[]
+          followups?: NonNullable<Json>
+          hidden?: boolean
           is_terminal?: boolean
           name?: string
+          next_codes?: string[]
           required_fields?: string[]
+          set_status?: Database["public"]["Enums"]["lead_status"] | null
           sort_order?: number
           stage_id?: number
+          starts_rescission?: boolean
+          terminal?: boolean
         }
         Relationships: [
           {
@@ -1671,6 +1707,7 @@ export type Database = {
           status: Database["public"]["Enums"]["task_status"]
           title: string
           updated_at: string
+          workflow_task_code: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1688,6 +1725,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["task_status"]
           title: string
           updated_at?: string
+          workflow_task_code?: string | null
         }
         Update: {
           assigned_to?: string | null
@@ -1704,6 +1742,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["task_status"]
           title?: string
           updated_at?: string
+          workflow_task_code?: string | null
         }
         Relationships: [
           {
@@ -1742,6 +1781,49 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      advance_lead: {
+        Args: {
+          p_lead_id: string
+          p_override?: boolean
+          p_reason?: string
+          p_to_code: string
+        }
+        Returns: {
+          assigned_rep_id: string | null
+          closed_at: string | null
+          contract_amount: number | null
+          contract_signed_at: string | null
+          created_at: string
+          created_by: string | null
+          customer_id: string | null
+          estimated_value: number
+          id: string
+          inspection_date: string | null
+          install_date: string | null
+          lead_number: string
+          net_amount: number | null
+          next_follow_up_at: string | null
+          notes: string | null
+          overhead_amount: number | null
+          production_manager_id: string | null
+          property_id: string | null
+          rescission_ends_at: string | null
+          service_agreement_signed_at: string | null
+          source: Database["public"]["Enums"]["lead_source"]
+          source_detail: string | null
+          stage_id: number
+          status: Database["public"]["Enums"]["lead_status"]
+          storm_date: string | null
+          task_code: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "leads"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       calc_lead_gross_after_costs: {
         Args: { _contract_amount: number; _lead_id: string }
         Returns: number
@@ -1758,6 +1840,11 @@ export type Database = {
       can_manage: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_view_all_leads: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_view_finance: { Args: Record<PropertyKey, never>; Returns: boolean }
+      create_lead: { Args: { payload: Json }; Returns: string }
+      delete_crm_record: {
+        Args: { p_id: string; p_summary?: string; p_table: string }
+        Returns: string
+      }
       get_dashboard_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       get_rep_commission: {
         Args: { rep_id: string }
@@ -1789,9 +1876,41 @@ export type Database = {
         }
         Returns: boolean
       }
+      log_activity: {
+        Args: {
+          p_body?: string
+          p_lead_id: string
+          p_subject: string
+          p_type: Database["public"]["Enums"]["activity_type"]
+        }
+        Returns: string
+      }
+      log_audit: {
+        Args: {
+          p_action: string
+          p_after?: Json
+          p_before?: Json
+          p_entity: string
+          p_entity_id: string
+          p_summary?: string
+        }
+        Returns: string
+      }
       owns_customer: { Args: { _customer_id: string }; Returns: boolean }
       owns_lead: { Args: { _lead_id: string }; Returns: boolean }
       owns_property: { Args: { _property_id: string }; Returns: boolean }
+      run_intake_integrity_tests: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      run_workflow_integrity_tests: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      workflow_missing_requirements: {
+        Args: { p_lead_id: string; p_to_code: string }
+        Returns: string[]
+      }
     }
     Enums: {
       activity_type:

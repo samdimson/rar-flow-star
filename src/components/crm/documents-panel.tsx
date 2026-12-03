@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { useDeleteRow, useDocuments, type DocumentRow } from "@/lib/crm/api";
+import { logActivity, useDeleteRow, useDocuments, type DocumentRow } from "@/lib/crm/api";
 import { dateTime } from "@/lib/crm/format";
 import { DOCUMENT_CATEGORIES, type DocumentCategory } from "@/lib/crm/workflow";
 import { useQueryClient } from "@tanstack/react-query";
@@ -42,12 +42,11 @@ export function DocumentsPanel({ leadId }: { leadId: string }) {
         uploaded_by: user?.id ?? null,
       });
       if (error) throw error;
-      await supabase.from("activities").insert({
-        lead_id: leadId,
+      await logActivity({
+        leadId,
         type: "document",
         subject: `Uploaded ${file.name}`,
         body: caption || null,
-        actor_id: user?.id ?? null,
       });
       setCaption("");
       qc.invalidateQueries();

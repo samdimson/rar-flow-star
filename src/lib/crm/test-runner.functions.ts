@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { workflowCatalog } from "./workflow";
 
 export type TestResult = {
   id: string;
@@ -33,6 +34,35 @@ export const runCrmTests = createServerFn({ method: "POST" })
       const results: TestResult[] = [];
       const add = (id: string, description: string, ok: boolean, detail: string) =>
         results.push({ id, description, status: ok ? "PASS" : "FAIL", detail });
+
+      for (const rpc of ["run_workflow_integrity_tests", "run_intake_integrity_tests"] as const) {
+        const { data: integrity, error: integrityError } = await context.supabase.rpc(rpc);
+        if (integrityError) {
+          add(`T-P1-${rpc}`, "Phase 1 rollback regression checks", false, integrityError.message);
+        } else if (Array.isArray(integrity)) {
+          for (const value of integrity) {
+            if (value && typeof value === "object" && !Array.isArray(value) &&
+                typeof value["id"] === "string" && typeof value["description"] === "string" &&
+                typeof value["detail"] === "string") {
+              add(value["id"], value["description"], value["status"] === "PASS", value["detail"]);
+            }
+          }
+        }
+      }
+
+      const { data: databaseCatalog, error: catalogError } = await context.supabase.from("pipeline_tasks").select("*");
+      const expectedCatalog = workflowCatalog();
+      const canonical = (value: unknown): string => {
+        if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+        if (value && typeof value === "object") return `{${Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(",")}}`;
+        return JSON.stringify(value) ?? "null";
+      };
+      const mismatches = expectedCatalog.filter((expected) => {
+        const actual = databaseCatalog?.find((row) => row.code === expected.code);
+        return !actual || Object.entries(expected).some(([key, value]) => canonical(value) !== canonical((actual as unknown as Record<string, unknown>)[key]));
+      }).map((row) => row.code);
+      add("T-P1-CATALOG", "RAR-43: database workflow catalog matches UI metadata", !catalogError && mismatches.length === 0 && databaseCatalog?.length === expectedCatalog.length,
+        catalogError?.message ?? (mismatches.length ? `Mismatched task codes: ${mismatches.join(", ")}` : `${expectedCatalog.length} task definitions match`));
 
       const fetchAll = async <T>(
         table: string,
@@ -125,7 +155,7 @@ export const runCrmTests = createServerFn({ method: "POST" })
       const claimFor = (leadId: string) => claims.find((c) => c.lead_id === leadId);
       const list = (arr: string[]) => (arr.length ? arr.slice(0, 12).join(", ") + (arr.length > 12 ? ` +${arr.length - 12} more` : "") : "none");
 
-      const isTestLead = (l: { lead_number: string }) => l.lead_number.startsWith("RAR-T0");
+      const isTestLead = (l: { lead_number: string }) => l.lead_number.startsWith("RAR-T");
 
       // ---------- WORKFLOW ----------
       const t062 = byNumber.get("RAR-T062");
@@ -198,7 +228,7 @@ export const runCrmTests = createServerFn({ method: "POST" })
       add(
         "T-C3",
         "RAR-T062 milestone 1 is clawed back",
-        t062M1.length === 1 && t062M1[0]!.status === "clawback",
+        t062M1.length === 1 && t062M1[0]?.status === "clawback",
         t062M1.length ? `status=${t062M1.map((p) => p.status).join(", ")}` : "no milestone 1 row",
       );
 
@@ -257,7 +287,7 @@ export const runCrmTests = createServerFn({ method: "POST" })
       for (const a of appts) {
         if (!a.lead_id) continue;
         if (!apptKinds.has(a.lead_id)) apptKinds.set(a.lead_id, new Set());
-        apptKinds.get(a.lead_id)!.add(a.kind);
+        apptKinds.get(a.lead_id)?.add(a.kind);
       }
       const r5 = leads
         .filter((l) => l.inspection_date && !apptKinds.get(l.id)?.has("inspection"))

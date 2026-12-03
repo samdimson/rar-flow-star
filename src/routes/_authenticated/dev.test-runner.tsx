@@ -13,6 +13,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useLeads } from "@/lib/crm/api";
 import { seedTestData, seedTestInspectionReport } from "@/lib/crm/seed-test-data.functions";
 import { runCrmTests } from "@/lib/crm/test-runner.functions";
+import { useAuth } from "@/hooks/use-auth";
+import { AccessDenied } from "@/components/crm/access-denied";
 
 const title = "CRM Test Runner — Rise Above Roofing Oklahoma CRM";
 const description =
@@ -34,6 +36,7 @@ export const Route = createFileRoute("/_authenticated/dev/test-runner")({
 });
 
 const GROUPS: { heading: string; prefix: string }[] = [
+  { heading: "Phase 1 — Transactional workflow", prefix: "T-P1" },
   { heading: "Workflow", prefix: "T-W" },
   { heading: "Commissions", prefix: "T-C" },
   { heading: "Relationship integrity", prefix: "T-R" },
@@ -42,6 +45,7 @@ const GROUPS: { heading: string; prefix: string }[] = [
 ];
 
 function TestRunnerPage() {
+  const { canManage, loading: authLoading } = useAuth();
   const run = useServerFn(runCrmTests);
   const seed = useServerFn(seedTestData);
   const mutation = useMutation({
@@ -80,9 +84,9 @@ function TestRunnerPage() {
 
 
   useEffect(() => {
-    mutation.mutate();
+    if (canManage) mutation.mutate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [canManage]);
 
   const report = mutation.data;
   const seedReport = seedMutation.data;
@@ -98,6 +102,8 @@ function TestRunnerPage() {
     }
   }, [report]);
 
+  if (!authLoading && !canManage) return <AccessDenied />;
+
   return (
     <AppShell
       title="CRM test runner"
@@ -107,7 +113,8 @@ function TestRunnerPage() {
           <Button
             variant="outline"
             onClick={() => seedMutation.mutate()}
-            disabled={seedMutation.isPending}
+            disabled
+            title="Bulk reseeding is paused until the Phase 8 transactional seeder replaces direct workflow writes."
           >
             {seedMutation.isPending ? "Seeding…" : "Seed all test data"}
           </Button>
@@ -147,7 +154,7 @@ function TestRunnerPage() {
               <SelectValue placeholder="Select a lead" />
             </SelectTrigger>
             <SelectContent>
-              {leads.map((l) => (
+              {leads.filter((l) => l.lead_number.startsWith("RAR-T")).map((l) => (
                 <SelectItem key={l.id} value={l.id}>
                   {l.lead_number} — {l.customer ? `${l.customer.first_name} ${l.customer.last_name}` : "No customer"}
                 </SelectItem>

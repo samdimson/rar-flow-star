@@ -35,6 +35,7 @@ import {
   requirementLabel,
   useAdvanceLead,
   useClaim,
+  useWorkflowRequirements,
   type ClaimRow,
   type LeadRow,
 } from "@/lib/crm/api";
@@ -104,9 +105,8 @@ export function AdvanceDialog({
   const { hasComplete } = useInspectionReports(lead.id);
 
   const effectiveTarget = options.includes(target) ? target : (initialTarget && options.includes(initialTarget) ? initialTarget : options[0] ?? "");
-  const missing = effectiveTarget
-    ? missingRequirements(lead, effectiveClaim, effectiveTarget, lead.task_code, hasComplete)
-    : [];
+  const requirements = useWorkflowRequirements(lead.id, effectiveTarget);
+  const missing = (requirements.data ?? []) as RequiredField[];
   const targetTask = effectiveTarget ? TASK_BY_CODE[effectiveTarget] : undefined;
 
   if (!canEdit) return null;
@@ -144,7 +144,7 @@ export function AdvanceDialog({
 
   const needsAdjusterMeeting =
     effectiveTarget === "3.2" && !effectiveClaim?.adjuster_meeting_at;
-  const blocked = missing.length > 0 || needsAdjusterMeeting;
+  const blocked = missing.length > 0 || needsAdjusterMeeting || requirements.isPending || Boolean(requirements.error);
 
   const saveMeeting = async () => {
     if (!meetingAt) return;
@@ -164,6 +164,7 @@ export function AdvanceDialog({
         if (error) throw error;
       }
       await queryClient.invalidateQueries({ queryKey: ["insurance_claims"] });
+      await queryClient.invalidateQueries({ queryKey: ["workflow-requirements", lead.id] });
       setShowScheduler(false);
       toast.success("Adjuster meeting scheduled");
     } catch (e) {
@@ -263,6 +264,12 @@ export function AdvanceDialog({
                   </span>
                 ) : null}
               </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {requirements.error ? (
+            <Alert variant="destructive">
+              <AlertDescription>{requirements.error.message}</AlertDescription>
             </Alert>
           ) : null}
 

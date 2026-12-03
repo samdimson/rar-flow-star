@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { useAllRoles, useAuditLog, useCommissionRules, useProfiles } from "@/lib/crm/api";
+import { logAudit, useAllRoles, useAuditLog, useCommissionRules, useProfiles } from "@/lib/crm/api";
 import { dateTime, titleCase } from "@/lib/crm/format";
 import { ROLES, type AppRole } from "@/lib/crm/workflow";
 
@@ -25,13 +25,15 @@ export const Route = createFileRoute("/_authenticated/settings")({
       { name: "description", content: description },
       { property: "og:title", content: title },
       { property: "og:description", content: description },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: SettingsPage,
 });
 
 function SettingsPage() {
-  const { canManage, loading, user } = useAuth();
+  const { canManage, loading } = useAuth();
   const qc = useQueryClient();
   const { data: profiles = [] } = useProfiles();
   const { data: roles = [] } = useAllRoles();
@@ -65,10 +67,9 @@ function SettingsPage() {
       toast.error(error.message);
       return;
     }
-    await supabase.from("audit_log").insert({
-      actor_id: user?.id ?? null,
+    await logAudit({
       entity: "user_roles",
-      entity_id: userId,
+      entityId: userId,
       action: "update",
       summary: `Role set to ${role}`,
     });

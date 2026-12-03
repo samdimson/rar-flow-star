@@ -1,0 +1,41 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796318984590,
+      "tag": "0000_transactional_workflow_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796319112760,
+      "tag": "0001_workflow_rollback_regression_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796319264394,
+      "tag": "0002_workflow_catalog_and_identifier_correction",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796319404029,
+      "tag": "0003_workflow_intake_regression_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796319507929,
+      "tag": "0004_transactional_audited_delete",
+      "breakpoints": true
+    }
+  ]
+}

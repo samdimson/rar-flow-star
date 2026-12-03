@@ -3,9 +3,8 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { addBusinessDays, TASK_BY_CODE, type RequiredField, REQUIRED_FIELD_LABELS } from "./workflow";
-import { isoDate } from "./format";
-import { fetchHasCompleteInspectionReport } from "./inspection-reports";
+import { TASK_BY_CODE, type RequiredField, REQUIRED_FIELD_LABELS } from "./workflow";
+import { workflowError } from "./workflow-rpc";
 
 type Tables = Database["public"]["Tables"];
 
@@ -291,7 +290,7 @@ export function useClaim(leadId: string | null) {
       const { data, error } = await supabase
         .from("insurance_claims")
         .select("*")
-        .eq("lead_id", leadId!)
+        .eq("lead_id", leadId ?? "")
         .maybeSingle();
       if (error) throw error;
       return data;
@@ -321,7 +320,7 @@ export function useProductionJob(leadId: string | null) {
       const { data, error } = await supabase
         .from("production_jobs")
         .select("*")
-        .eq("lead_id", leadId!)
+        .eq("lead_id", leadId ?? "")
         .maybeSingle();
       if (error) throw error;
       return data;
@@ -412,16 +411,15 @@ export async function logAudit(input: {
   before?: unknown;
   after?: unknown;
 }) {
-  const { data: auth } = await supabase.auth.getUser();
-  await supabase.from("audit_log").insert({
-    actor_id: auth.user?.id ?? null,
-    entity: input.entity,
-    entity_id: input.entityId ?? null,
-    action: input.action,
-    summary: input.summary ?? null,
-    before_data: (input.before ?? null) as never,
-    after_data: (input.after ?? null) as never,
+  const { error } = await supabase.rpc("log_audit", {
+    p_entity: input.entity,
+    p_entity_id: (input.entityId ?? null) as never,
+    p_action: input.action,
+    ...(input.summary ? { p_summary: input.summary } : {}),
+    p_before: (input.before ?? null) as never,
+    p_after: (input.after ?? null) as never,
   });
+  if (error) throw workflowError(error);
 }
 
 export async function logActivity(input: {
@@ -430,14 +428,13 @@ export async function logActivity(input: {
   subject: string;
   body?: string | null;
 }) {
-  const { data: auth } = await supabase.auth.getUser();
-  await supabase.from("activities").insert({
-    lead_id: input.leadId,
-    type: input.type,
-    subject: input.subject,
-    body: input.body ?? null,
-    actor_id: auth.user?.id ?? null,
+  const { error } = await supabase.rpc("log_activity", {
+    p_lead_id: input.leadId,
+    p_type: input.type,
+    p_subject: input.subject,
+    ...(input.body ? { p_body: input.body } : {}),
   });
+  if (error) throw workflowError(error);
 }
 
 /* ------------------------------------------------------------------ */
@@ -504,218 +501,33 @@ export function requirementLabel(field: RequiredField) {
   return REQUIRED_FIELD_LABELS[field];
 }
 
-async function ensureRecords(lead: LeadRow, kinds: string[]) {
-  for (const kind of kinds) {
-    if (kind === "claim") {
-      const { data } = await supabase.from("insurance_claims").select("id").eq("lead_id", lead.id).maybeSingle();
-      if (!data) await supabase.from("insurance_claims").insert({ lead_id: lead.id });
-    }
-    if (kind === "contract") {
-      const { data } = await supabase.from("contracts").select("id").eq("lead_id", lead.id).maybeSingle();
-      if (!data) {
-        await supabase.from("contracts").insert({
-          lead_id: lead.id,
-          contract_amount: lead.contract_amount ?? 0,
-          signed_at: lead.contract_signed_at,
-          rescission_ends_at: lead.rescission_ends_at,
-          status: "signed",
-        });
-      }
-    }
-    if (kind === "production_job") {
-      const { data } = await supabase.from("production_jobs").select("id").eq("lead_id", lead.id).maybeSingle();
-      if (!data) {
-        await supabase.from("production_jobs").insert({
-          lead_id: lead.id,
-          production_manager_id: lead.production_manager_id,
-          install_date: lead.install_date,
-        });
-      }
-    }
-    if (kind === "invoice") {
-      const { data } = await supabase.from("invoices").select("id").eq("lead_id", lead.id).maybeSingle();
-      if (!data) {
-        await supabase.from("invoices").insert({
-          lead_id: lead.id,
-          invoice_number: `INV-${lead.lead_number}`,
-          amount: lead.contract_amount ?? lead.estimated_value ?? 0,
-          issued_at: isoDate(new Date()),
-          status: "issued",
-        });
-      }
-    }
-    if (kind === "commission") {
-      const { data } = await supabase.from("commissions").select("id").eq("lead_id", lead.id).maybeSingle();
-      if (!data) {
-        const { data: rule } = await supabase
-          .from("commission_rules")
-          .select("*")
-          .eq("is_active", true)
-          .order("created_at")
-          .limit(1)
-          .maybeSingle();
-        const base = Number(lead.contract_amount ?? lead.estimated_value ?? 0);
-        const amount = rule ? (base * Number(rule.percent)) / 100 + Number(rule.flat_amount ?? 0) : 0;
-        await supabase.from("commissions").insert({
-          lead_id: lead.id,
-          rep_id: lead.assigned_rep_id,
-          rule_id: rule?.id ?? null,
-          amount,
-        });
-      }
-    }
-  }
+/** Server checks are authoritative; this query also controls the dialog's actionable state. */
+export function useWorkflowRequirements(leadId: string, toTaskCode: string) {
+  return useQuery({
+    queryKey: ["workflow-requirements", leadId, toTaskCode],
+    enabled: Boolean(leadId && toTaskCode),
+    staleTime: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("workflow_missing_requirements", {
+        p_lead_id: leadId,
+        p_to_code: toTaskCode,
+      });
+      if (error) throw workflowError(error);
+      return data ?? [];
+    },
+  });
 }
 
-/**
- * Applies a workflow task transition: validates required fields, updates the
- * lead, writes stage history + activity + audit records, and fires the
- * automation attached to the target task (follow-up tasks, calendar events,
- * rescission window, dependent records).
- */
+/** One database transaction owns validation, state and every workflow side effect. */
 export async function applyTransition({ lead, toTaskCode, reason, isOverride }: AdvanceInput) {
-  const task = TASK_BY_CODE[toTaskCode];
-  if (!task) throw new Error(`Unknown workflow task ${toTaskCode}`);
-
-  // Manual override skips workflow + required-field validation, so the caller's
-  // role must be re-verified server-side (security definer) — never trust the UI.
-  let override = false;
-  if (isOverride) {
-    const { data: allowed, error: roleError } = await supabase.rpc("can_manage");
-    if (roleError) throw new Error("Could not verify override permission. Try again.");
-    if (allowed !== true) {
-      throw new Error("Manual override requires manager or admin permissions.");
-    }
-    override = true;
-  }
-
-  if (!override) {
-    const validNext = TASK_BY_CODE[lead.task_code]?.next ?? [];
-    if (!validNext.includes(toTaskCode)) {
-      throw new Error(
-        `${task.code} ${task.name} is not a valid next step from ${lead.task_code}. Valid next steps: ${validNext.join(", ") || "none"}.`,
-      );
-    }
-  }
-
-  const { data: claim } = await supabase
-    .from("insurance_claims")
-    .select("*")
-    .eq("lead_id", lead.id)
-    .maybeSingle();
-
-  const hasReport = await fetchHasCompleteInspectionReport(lead.id);
-
-  const missing = missingRequirements(lead, claim, toTaskCode, lead.task_code, hasReport);
-  if (missing.length && !isOverride) {
-    throw new Error(
-      `Cannot advance to ${task.code} ${task.name}. Missing required: ${missing.map(requirementLabel).join(", ")}.`,
-    );
-  }
-
-
-  const { data: auth } = await supabase.auth.getUser();
-  const actor = auth.user?.id ?? null;
-
-  const patch: Tables["leads"]["Update"] = {
-    stage_id: task.displayStageId ?? task.stageId,
-    task_code: task.code,
-  };
-  if (task.setStatus) patch.status = task.setStatus;
-  else if (lead.status !== "open") patch.status = "open";
-  if (task.terminal && (task.setStatus === "won" || task.setStatus === "lost")) {
-    patch.closed_at = new Date().toISOString();
-  }
-  if (task.startsRescission && !lead.rescission_ends_at) {
-    const base = lead.contract_signed_at ? new Date(`${lead.contract_signed_at}T12:00:00`) : new Date();
-    patch.rescission_ends_at = isoDate(addBusinessDays(base, 3));
-  }
-
-  const firstFollowUp = task.followUps?.[0];
-  if (firstFollowUp) {
-    const due = new Date();
-    due.setDate(due.getDate() + firstFollowUp.dueInDays);
-    patch.next_follow_up_at = isoDate(due);
-  }
-
-  const { error: updateError } = await supabase.from("leads").update(patch).eq("id", lead.id);
-  if (updateError) throw updateError;
-
-  const updatedLead: LeadRow = { ...lead, ...patch } as LeadRow;
-
-  await supabase.from("lead_stage_history").insert({
-    lead_id: lead.id,
-    from_task_code: lead.task_code,
-    to_task_code: task.code,
-    changed_by: actor,
-    is_override: !!isOverride,
-    reason: reason ?? null,
+  const { data, error } = await supabase.rpc("advance_lead", {
+    p_lead_id: lead.id,
+    p_to_code: toTaskCode,
+    ...(reason ? { p_reason: reason } : {}),
+    p_override: isOverride ?? false,
   });
-
-  await logActivity({
-    leadId: lead.id,
-    type: "stage_change",
-    subject: `${isOverride ? "Override to" : "Advanced to"} ${task.code} — ${task.name}`,
-    body: reason ?? task.description,
-  });
-
-  if (task.ensure?.length) await ensureRecords(updatedLead, task.ensure);
-
-  if (task.followUps?.length) {
-    const rows = task.followUps.map((f) => {
-      const due = new Date();
-      due.setDate(due.getDate() + f.dueInDays);
-      return {
-        lead_id: lead.id,
-        title: f.title,
-        details: `Auto-created by workflow task ${task.code} — ${task.name}`,
-        due_at: due.toISOString(),
-        kind: f.kind,
-        priority: f.priority ?? "normal",
-        assigned_to: lead.assigned_rep_id ?? actor,
-        auto_generated: true,
-        created_by: actor,
-      };
-    });
-    await supabase.from("tasks").insert(rows);
-  }
-
-  if (task.appointment) {
-    const field = task.appointment.dateField;
-    const source =
-      (updatedLead as unknown as Record<string, string | null>)[field] ??
-      (claim as unknown as Record<string, string | null> | null | undefined)?.[field];
-    if (source) {
-      const starts = String(source).length <= 10 ? `${source}T09:00:00` : String(source);
-      const { data: existing } = await supabase
-        .from("appointments")
-        .select("id")
-        .eq("lead_id", lead.id)
-        .eq("kind", task.appointment.kind)
-        .maybeSingle();
-      if (!existing) {
-        await supabase.from("appointments").insert({
-          lead_id: lead.id,
-          kind: task.appointment.kind,
-          title: `${task.appointment.title} — ${lead.lead_number}`,
-          starts_at: new Date(starts).toISOString(),
-          assigned_to: lead.assigned_rep_id ?? actor,
-          created_by: actor,
-        });
-      }
-    }
-  }
-
-  await logAudit({
-    entity: "leads",
-    entityId: lead.id,
-    action: isOverride ? "stage_override" : "stage_advance",
-    summary: `${lead.task_code} → ${task.code} (${task.name})${isOverride ? " [manual override]" : ""}`,
-    before: { task_code: lead.task_code, stage_id: lead.stage_id, status: lead.status },
-    after: { task_code: task.code, stage_id: task.stageId, status: patch.status ?? lead.status },
-  });
-
-  return updatedLead;
+  if (error) throw workflowError(error);
+  return data as LeadRow;
 }
 
 export function useAdvanceLead() {
@@ -724,7 +536,7 @@ export function useAdvanceLead() {
     mutationFn: applyTransition,
     onSuccess: (_data, vars) => {
       const task = TASK_BY_CODE[vars.toTaskCode];
-      toast.success(`Moved to ${task?.code} — ${task?.name}`);
+      toast.success(`Moved to ${task?.displayCode ?? task?.code} — ${task?.name}`);
       qc.invalidateQueries();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -739,8 +551,11 @@ export function useUpsert<K extends keyof Tables>(table: K, label: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (values: Record<string, unknown>) => {
-      const { data, error } = await anyTable(table as string)
-        .upsert(values, { onConflict: "id" })
+      const id = values["id"];
+      const write = typeof id === "string"
+        ? anyTable(table as string).update(values).eq("id", id)
+        : anyTable(table as string).insert(values);
+      const { data, error } = await write
         .select()
         .maybeSingle();
       if (error) throw error;
@@ -765,9 +580,12 @@ export function useDeleteRow<K extends keyof Tables>(table: K, label: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await anyTable(table as string).delete().eq("id", id);
-      if (error) throw error;
-      await logAudit({ entity: table as string, entityId: id, action: "delete", summary: label });
+      const { error } = await supabase.rpc("delete_crm_record", {
+        p_table: table as string,
+        p_id: id,
+        p_summary: label,
+      });
+      if (error) throw workflowError(error);
     },
     onSuccess: () => {
       toast.success(`${label} deleted`);
@@ -806,107 +624,13 @@ export function useCreateLead() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: NewLeadInput) => {
-      const { data: auth } = await supabase.auth.getUser();
-      const actor = auth.user?.id ?? null;
-
-      // Reuse an existing property at the same address so all records connect.
-      const { data: existingProperty } = await supabase
-        .from("properties")
-        .select("*")
-        .ilike("address_line1", input.address_line1.trim())
-        .maybeSingle();
-
-      let propertyId = existingProperty?.id;
-      if (!propertyId) {
-        const { data: property, error } = await supabase
-          .from("properties")
-          .insert({
-            address_line1: input.address_line1.trim(),
-            city: input.city.trim(),
-            state: input.state.trim() || "OK",
-            postal_code: input.postal_code.trim(),
-            property_type: input.property_type,
-            roof_type: input.roof_type,
-            roof_age: input.roof_age ? Number(input.roof_age) : null,
-          })
-          .select()
-          .single();
-        if (error) throw error;
-        propertyId = property.id;
-      }
-
-      const { data: customer, error: customerError } = await supabase
-        .from("customers")
-        .insert({
-          first_name: input.first_name.trim(),
-          last_name: input.last_name.trim(),
-          phone: input.phone.trim() || null,
-          email: input.email.trim() || null,
-          property_id: propertyId,
-        })
-        .select()
-        .single();
-      if (customerError) throw customerError;
-
-      const { data: lead, error: leadError } = await supabase
-        .from("leads")
-        .insert({
-          customer_id: customer.id,
-          property_id: propertyId,
-          source: input.source,
-          assigned_rep_id: input.assigned_rep_id || actor,
-          estimated_value: input.estimated_value ? Number(input.estimated_value) : 0,
-          storm_date: input.storm_date || null,
-          notes: input.notes || null,
-          created_by: actor,
-        })
-        .select()
-        .single();
-      if (leadError) throw leadError;
-
-      if (input.carrier || input.policy_number) {
-        await supabase.from("insurance_claims").insert({
-          lead_id: lead.id,
-          carrier: input.carrier || null,
-          policy_number: input.policy_number || null,
-          date_of_loss: input.storm_date || null,
-        });
-      }
-
-      await logActivity({
-        leadId: lead.id,
-        type: "system",
-        subject: `Lead created — ${input.address_line1}`,
-        body: `Source: ${input.source}`,
+      const { data: id, error } = await supabase.rpc("create_lead", {
+        payload: input as unknown as Database["public"]["Functions"]["create_lead"]["Args"]["payload"],
       });
-
-      const due = new Date();
-      due.setDate(due.getDate() + 1);
-      await supabase.from("tasks").insert({
-        lead_id: lead.id,
-        title: "Make first contact attempt",
-        due_at: due.toISOString(),
-        kind: "contact",
-        priority: "high",
-        assigned_to: lead.assigned_rep_id,
-        auto_generated: true,
-        created_by: actor,
-      });
-
-      await supabase.from("lead_stage_history").insert({
-        lead_id: lead.id,
-        to_task_code: "1.1",
-        changed_by: actor,
-      });
-
-      await logAudit({
-        entity: "leads",
-        entityId: lead.id,
-        action: "create",
-        summary: `Lead ${lead.lead_number} created`,
-        after: lead,
-      });
-
+      if (error) throw workflowError(error);
+      if (!id) throw new Error("The lead was not created.");
+      const { data: lead, error: readError } = await supabase.from("leads").select("*").eq("id", id).single();
+      if (readError) throw readError;
       return lead;
     },
     onSuccess: (lead) => {

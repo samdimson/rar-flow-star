@@ -76,6 +76,7 @@ export type FollowUp = {
   dueInDays: number;
   kind: string;
   priority?: "low" | "normal" | "high";
+  assigneeRole?: "rep" | "production_manager" | "office_admin" | "owner_manager";
 };
 
 export type WorkflowTask = {
@@ -91,6 +92,7 @@ export type WorkflowTask = {
   description: string;
   next: string[];
   terminal?: boolean;
+  closesDeal?: boolean;
   required?: RequiredField[];
   /** Status the lead is forced into when this task is applied. */
   setStatus?: LeadStatus;
@@ -98,7 +100,7 @@ export type WorkflowTask = {
   /** Creates a calendar appointment sourced from this lead field. */
   appointment?: { kind: AppointmentKind; title: string; dateField: "inspection_date" | "adjuster_meeting_at" | "install_date" };
   /** Side-effect records to guarantee. */
-  ensure?: ("contract" | "production_job" | "claim" | "invoice" | "commission")[];
+  ensure?: ("contract" | "production_job" | "claim" | "invoice")[];
   startsRescission?: boolean;
 };
 
@@ -358,7 +360,7 @@ export const WORKFLOW_TASKS: WorkflowTask[] = [
     name: "Invoiced / Paid in Full",
     description: "Deductible and depreciation collected; job costing reconciled",
     next: ["7.3"],
-    ensure: ["invoice", "commission"],
+    ensure: ["invoice"],
     followUps: [{ title: "Reconcile job costing", dueInDays: 3, kind: "finance" }],
   },
   {
@@ -367,7 +369,8 @@ export const WORKFLOW_TASKS: WorkflowTask[] = [
     name: "Closed — Won",
     description: "Job archived; all documents filed",
     next: ["8.1"],
-    terminal: true,
+    terminal: false,
+    closesDeal: true,
     setStatus: "won",
     followUps: [{ title: "Register manufacturer warranty", dueInDays: 3, kind: "warranty" }],
   },
@@ -377,6 +380,7 @@ export const WORKFLOW_TASKS: WorkflowTask[] = [
     name: "Warranty Registered",
     description: "Manufacturer warranty registered; workmanship warranty delivered",
     next: ["8.2"],
+    setStatus: "won",
     followUps: [{ title: "Send review and referral request", dueInDays: 7, kind: "review" }],
   },
   {
@@ -385,6 +389,7 @@ export const WORKFLOW_TASKS: WorkflowTask[] = [
     name: "Review / Referral Requested",
     description: "Google/Facebook review request sent; referral ask made",
     next: ["8.3"],
+    setStatus: "won",
     followUps: [{ title: "Move to long-term customer database", dueInDays: 7, kind: "retention" }],
   },
   {
@@ -394,6 +399,7 @@ export const WORKFLOW_TASKS: WorkflowTask[] = [
     description: "Annual check-in set; storm re-inspection alert enabled",
     next: [],
     terminal: true,
+    setStatus: "won",
     followUps: [{ title: "Annual customer check-in", dueInDays: 365, kind: "retention" }],
   },
 ];
@@ -401,6 +407,42 @@ export const WORKFLOW_TASKS: WorkflowTask[] = [
 export const TASK_BY_CODE: Record<string, WorkflowTask> = Object.fromEntries(
   WORKFLOW_TASKS.map((t) => [t.code, t]),
 );
+
+/** Database catalog serialization; checked against pipeline_tasks by the test runner. */
+export function workflowCatalog() {
+  return WORKFLOW_TASKS.map((task) => ({
+    code: task.code,
+    stage_id: task.stageId,
+    name: task.name,
+    description: task.description,
+    next_codes: task.next,
+    required_fields: task.required ?? [],
+    ensure_kinds: task.ensure ?? [],
+    set_status: task.setStatus ?? null,
+    closes_deal: task.closesDeal ?? false,
+    terminal: task.next.length === 0,
+    starts_rescission: task.startsRescission ?? false,
+    display_stage_id: task.displayStageId ?? null,
+    display_code: task.displayCode ?? null,
+    hidden: task.hidden ?? false,
+    followups: (task.followUps ?? []).map((followup) => ({
+      title: followup.title,
+      due_in_days: followup.dueInDays,
+      kind: followup.kind,
+      priority: followup.priority ?? "normal",
+      assignee_role: followup.assigneeRole ?? (
+        followup.kind === "finance" ? "owner_manager" :
+        ["7.1", "7.2"].includes(task.code) ? "office_admin" :
+        (Number(task.code) >= 5.3 && Number(task.code) <= 6.5) ? "production_manager" : "rep"
+      ),
+    })),
+    appointment: task.appointment ? {
+      kind: task.appointment.kind,
+      title: task.appointment.title,
+      date_source: task.appointment.dateField,
+    } : null,
+  }));
+}
 
 export function tasksForStage(stageId: StageId) {
   return WORKFLOW_TASKS.filter((t) => t.stageId === stageId);

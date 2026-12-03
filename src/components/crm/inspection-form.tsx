@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { useAdvanceLead, type ClaimRow, type LeadRow } from "@/lib/crm/api";
+import { logActivity, useAdvanceLead, type ClaimRow, type LeadRow } from "@/lib/crm/api";
 import { ROOF_TYPES } from "@/lib/crm/workflow";
 import {
   MIN_INSPECTION_PHOTOS,
@@ -334,12 +334,11 @@ function ReportDialog({
       const { error: repErr } = await supabase.from("inspection_reports").update(values).eq("id", rid);
       if (repErr) throw repErr;
 
-      await supabase.from("activities").insert({
-        lead_id: lead.id,
+      await logActivity({
+        leadId: lead.id,
         type: "note",
         subject: report ? "Inspection report updated" : "Inspection report completed",
         body: notes,
-        actor_id: user?.id ?? null,
       });
 
       await qc.invalidateQueries();

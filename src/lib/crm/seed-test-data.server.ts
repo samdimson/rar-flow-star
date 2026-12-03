@@ -477,11 +477,12 @@ const TEST_INSPECTION = {
 export async function seedTestInspection(leadId: string): Promise<SeedInspectionResult> {
   const { data: lead, error: leadErr } = await db
     .from("leads")
-    .select("id, property_id, inspection_date")
+    .select("id, lead_number, property_id, inspection_date")
     .eq("id", leadId)
     .maybeSingle();
   if (leadErr) throw new Error(`leads: ${leadErr.message}`);
   if (!lead) throw new Error("Lead not found");
+  if (!String(lead.lead_number).startsWith("RAR-T")) throw new Error("Test inspections cannot be added to real business leads.");
 
   const stormDate = dateOnly(-30);
   const reportId = await insert("inspection_reports", {
