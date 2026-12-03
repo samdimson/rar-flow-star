@@ -36,13 +36,30 @@ function ResetPasswordPage() {
   useEffect(() => {
     // Recovery links arrive with type=recovery in the URL hash; the Supabase
     // client exchanges it for a recovery session automatically.
+    // Invite links (type=invite) land here too and also need a password.
     const hash = window.location.hash;
-    if (hash.includes("type=recovery")) {
+    if (hash.includes("type=recovery") || hash.includes("type=invite")) {
       setReady(true);
       return;
     }
+    // Newer link formats: ?token_hash=...&type=... or ?code=...
+    const params = new URLSearchParams(window.location.search);
+    const tokenHash = params.get("token_hash");
+    const linkType = params.get("type");
+    const code = params.get("code");
+    if (tokenHash && (linkType === "invite" || linkType === "recovery")) {
+      void supabase.auth.verifyOtp({ token_hash: tokenHash, type: linkType }).then(({ error }) => {
+        if (error) toast.error("This link has expired or was already used. Ask a manager for a new one.");
+        else setReady(true);
+      });
+    } else if (code) {
+      void supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
+        if (error) toast.error("This link has expired or was already used. Ask a manager for a new one.");
+        else setReady(true);
+      });
+    }
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") setReady(true);
+      if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
     });
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) setReady(true);
@@ -113,7 +130,7 @@ function ResetPasswordPage() {
               </form>
             ) : (
               <p className="text-sm text-muted-foreground">
-                This page only works from a password-reset email link. Go back to the sign-in page
+                This page only works from a password-reset or invitation email link. Go back to the sign-in page
                 and use "Forgot password?" to get a fresh link.
               </p>
             )}
