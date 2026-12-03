@@ -13,3 +13,9 @@
 - [ ] Verified sender address for EMAIL_FROM — emails won't send until set
 - [ ] Decide on legacy files outside lead folders (20) / missing files (6) shown in Data health
 - [ ] Full browser pass signed in as each role with dedicated test accounts
+
+## Remaining-issues brief v2 (batches R0–R4, stop after each)
+- [x] R0 — read-only evidence report (/mnt/documents/RAR-Flow-R0-Evidence-Report.md)
+- [ ] Sam creates mailbox texting@riseaboveroofingok.com; then invite six tagged test users (texting+<role>@…) and Sam sets passwords
+- [ ] R1 Critical — waits on Sam's R0 review
+- [ ] R2 Money · R3 Access/workflow · R4 Email/data/polish
